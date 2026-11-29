@@ -1660,7 +1660,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 }
 .promise-choice .choice-label { font-weight: 700; }
 #choices.promise-choices .cost { color: #433a24; font-size: .82rem; line-height: 1.4; }
-.promise-game-time, .promise-real-time, .promise-inspection { display: block; }
+.promise-game-time, .promise-real-time, .promise-inspection { display: inline; }
 .promise-game-time { font-weight: 700; }
 .promise-real-time { color: #304521; }
 .promise-inspection { color: #583b1b; }
@@ -1691,6 +1691,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
+#work-result-title { margin: 0; font-size: 1rem; }
 .work-result-metrics {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
