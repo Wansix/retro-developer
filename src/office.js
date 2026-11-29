@@ -82,14 +82,18 @@ export const currentMission = (s) => hasWorkContent(s)
 export const missionCount = (s) => hasChainedWork(s) ? PROJECT_GOAL.work : hasWorkContent(s) ? s.workOrder.length : MISSIONS.length;
 export const hasOptionalWork = s => s.ruleset >= OPTIONAL_WORK_RULESET;
 
+function nextOptionalWorkKey(s) {
+  if (!hasOptionalWork(s) || s.deliverySubmitted || !s.finishedWork.includes(OPENING_WORK)) return null;
+  return optionalWorkOrder(s.seed).find(id => !s.finishedOptionalWork.includes(id)) ?? null;
+}
+
 function nextAssignmentEntry(s) {
   if (!hasChainedWork(s) || s.activeWork) return null;
   const key = nextProjectWork(s);
   const work = makeWork(key, s.seed, s.language);
   const project = work ? { key, work } : null;
-  if (!hasOptionalWork(s) || !isCoding(s.phase) || s.deliverySubmitted || !s.finishedWork.includes(OPENING_WORK) ||
-      (work && s.remaining >= codingCost(s, work))) return project;
-  const optional = optionalWorkOrder(s.seed).find(id => !s.finishedOptionalWork.includes(id));
+  if (!isCoding(s.phase) || (work && s.remaining >= codingCost(s, work))) return project;
+  const optional = nextOptionalWorkKey(s);
   if (!optional) return project;
   const check = makeWork(optional, s.seed, s.language);
   return s.remaining >= codingCost(s, check) ? { key: optional, work: check } : project;
@@ -728,7 +732,7 @@ export function firstDayReportSummary(s) {
   if (active) parts.push(`배정 후 미완료 ‘${active.title}’`);
   if (offered) parts.push(`미배정 ‘${offered.notice ?? offered.title}’`);
   if (s.scope) parts.push(`남은 추가 일감 ${s.scope}건`);
-  if (parts.length === 1) parts.push("남은 업무 없음");
+  if (parts.length === 1) parts.push(nextOptionalWorkKey(s) ? "오늘 필수 업무 완료 · 선택 검수 남음" : "남은 업무 없음");
   return parts.join(" · ");
 }
 

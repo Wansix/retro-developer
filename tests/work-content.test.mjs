@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { DEBUG_PASS_MOVE, act, canSubmit, codingCost, currentMission, deferWork, delegateCodeWork, enableRelaxed, failCodeSubmission, isHalfDay, missionCount, missionNotice, newRun, officeTime, options, passWorkForDebug, playMinesAction, projectDay, recordFor, recordPaste, recordTaskTime, replayRun, searchAtWork, requestCodeReview, submitSolution, submitSpecialWork, useBurst } from "../src/office.js";
-import { hasAfternoonWork, nextAssignment } from "../src/office.js";
+import { firstDayReportSummary, hasAfternoonWork, nextAssignment } from "../src/office.js";
 import { MINE_BREAK_COST, MINE_WARNING_SECONDS, mineNeighbors } from "../src/mines.js";
 import { gradeWork, makeWork, WORK_TYPES, workOrder } from "../src/work-missions.js";
 import { SATURDAY_SHIFT_RULESET, formatDate, LANGUAGE_ASSIGNMENT_RULESET, OFFICE_CLOCK_RULESET, PROBLEM_BANK_RULESET, SHORT_PROJECT_RULESET, WORK_CONTENT_RULESET } from "../src/records-schema.js";
@@ -617,6 +617,15 @@ test("saved morning time buys extra submissions while older proofs keep their or
   step(revisedSlow, "rest");
   assert.equal(revisedSlow.remaining, 255);
   assert.equal(nextAssignment(revisedSlow).id, acceptance.id);
+  const reporting = structuredClone(revisedSlow);
+  const report = "완료 2건 · 오늘 필수 업무 완료 · 선택 검수 남음";
+  const reportChoice = options(reporting).find(({ id }) => id === "next");
+  assert.ok(reportChoice.detail.startsWith(report));
+  step(reporting, "next");
+  assert.equal(firstDayReportSummary(reporting), report);
+  assert.equal(options(reporting)[0].label, "완료 2건 보고 후 퇴근 선택");
+  step(reporting, "reportBrief");
+  assert.equal(reporting.effects[0], `김 과장에게 보고했다. ${report}.`);
   for (let i = 0; i < 4; i++) {
     step(revisedSlow, "nextWork", "promise-standard");
     const check = currentMission(revisedSlow);
@@ -650,6 +659,7 @@ test("the afternoon outlook has no assignment once every available check is done
   assert.equal(hasAfternoonWork(run), false);
   step(run, "rest");
   assert.equal(nextAssignment(run), null);
+  assert.equal(firstDayReportSummary(run), "완료 6건 · 남은 업무 없음");
 });
 
 test("writing work notes reaches noon without discarding an unaffordable task timer or draft", () => {
@@ -671,6 +681,7 @@ test("writing work notes reaches noon without discarding an unaffordable task ti
   assert.deepEqual(saved.workDraft, workDraft);
   step(saved.state, "rest");
   assert.equal(saved.state.task.elapsed, 220);
+  assert.equal(firstDayReportSummary(saved.state), "완료 1건 · 배정 후 미완료 ‘고객 문의 순번’");
   assert.equal(submitSpecialWork(saved.state, 1).passed, true);
 });
 
