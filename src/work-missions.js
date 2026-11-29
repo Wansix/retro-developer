@@ -25,6 +25,19 @@ const QUIZZES = [
     "따옴표로 둘러싸이지 않은 소수예요.", "파이썬에서 소수점을 포함한 이 숫자 리터럴은 float예요."],
 ];
 
+const OPTIONAL_QUIZ_PREFIX = "optional:quiz:";
+const quizIndex = seed => seedValue(seed, 11) % QUIZZES.length;
+
+export function optionalWorkOrder(seed) {
+  return seededShuffle(QUIZZES.map((_, index) => index).filter(index => index !== quizIndex(seed)), seed, 749)
+    .map(index => OPTIONAL_QUIZ_PREFIX + index);
+}
+
+function quizWork(work, index) {
+  const [title, brief, choices, correct, hint, explanation] = QUIZZES[index];
+  return { ...work, title, brief, choices, correct, hint, explanation };
+}
+
 const NEW_WORK = {
   quiz: ["상점 관리자 매뉴얼 확인", "45분", 45],
   review: ["상품 가격 변경 검수", "50분", 55],
@@ -100,6 +113,14 @@ export function makeWork(key, seed, language = "python") {
     return storyInLanguage({ ...makeWork(index, seed), title }, language);
   }
   if (typeof key === "string" && key.startsWith("code:")) return materializeProblem(key, seed, language);
+  if (typeof key === "string" && key.startsWith(OPTIONAL_QUIZ_PREFIX)) {
+    const index = Number(key.slice(OPTIONAL_QUIZ_PREFIX.length));
+    if (!QUIZZES[index]) return;
+    const notice = `선택 검수 · ${QUIZZES[index][0]}`;
+    return quizWork({ id: key, type: "quiz", optional: true, notice, minutes: 30,
+      boss: `시간 나면 ‘${QUIZZES[index][0]}’ 항목도 한번 확인해 줘.`,
+      reward: { score: 4, hp: -2, stress: -1 } }, index);
+  }
   const entry = NEW_WORK[key];
   if (!entry) return;
   const [notice, estimate, minutes] = entry;
@@ -108,10 +129,7 @@ export function makeWork(key, seed, language = "python") {
     boss: `신입, ‘${notice}’ 건 받았지? 기준 보고 한번 검수해 줘.`,
   };
   switch (key) {
-    case "quiz": {
-      const [title, brief, choices, correct, hint, explanation] = QUIZZES[seedValue(seed, 11) % QUIZZES.length];
-      return { ...work, title, brief, choices, correct, hint, explanation };
-    }
+    case "quiz": return quizWork(work, quizIndex(seed));
     case "review": {
       const declaration = language === "cpp" ? ["int", "double", "double"] : language === "javascript" ? ["var", "var", "var"] : ["", "", ""];
       const line = (i, code) => declaration[i] ? declaration[i] + " " + code + ";" : code;

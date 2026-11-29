@@ -9,7 +9,7 @@ import { CAST_NAMES, editedScene, officeScene } from "./office-scenes.js";
 import {
   CLEANUP_MINUTES, CODE_DELEGATION, CODE_REVIEW_MINUTES, DEBUG_PASS_MOVE, PHASES, RELATION_NAMES, act, canDelegateCode, canPlayMines, canReviewCode,
   canSubmit, codingCost, currentMission, delegateCodeWork, failCodeSubmission, failPracticeRun, firstDayReportSummary, hasDirectAssignments,
-  hasChainedWork, hasLanguageAssignment, hasOfficeClock, hasProblemBank, hasSaturdayShift, hasShortProject, hasWorkContent, isCoding, isFriday, isHalfDay, isTutorial, missionCount,
+  hasAfternoonWork, hasChainedWork, hasLanguageAssignment, hasOfficeClock, hasOptionalWork, hasProblemBank, hasSaturdayShift, hasShortProject, hasWorkContent, isCoding, isFriday, isHalfDay, isTutorial, missionCount,
   markMobileFinish, missionNotice, needsAssignment, newRun, nextAssignment, officeTime, options, passWorkForDebug, projectDay, recordFor, recordPaste, requestCodeReview,
   submitSolution, submitSpecialWork, deferWork, enableRelaxed, taskIsOpen, useBurst, useInternet,
 } from "./office.js";
@@ -521,7 +521,7 @@ function hud() {
   $("hud-progress").parentElement.classList.toggle("hidden", learning && !progress);
   $("hud-score").parentElement.classList.toggle("hidden", learning && !progress);
   $("hud-scope").parentElement.classList.toggle("hidden", learning && !state.scope);
-  $("hud-progress-label").textContent = hasChainedWork(state) ? "완료 업무" : "기능";
+  $("hud-progress-label").textContent = hasOptionalWork(state) ? "프로젝트" : hasChainedWork(state) ? "완료 업무" : "기능";
   $("hud-progress").textContent = `${progress}/${missionCount(state)}`;
   $("bar-progress").style.width = `${100 * progress / missionCount(state)}%`;
   $("hud-score").textContent = hasChainedWork(state) && !hasSurvival(state) ? `${state.score}/${PROJECT_GOAL.score}` : state.score;
@@ -621,6 +621,7 @@ function phaseStory() {
         }
         if (fullDay && phase === "morning") {
           if (isHalfDay(state)) return `${budget} 토요일 배정분을 마쳤다. 정오까지 남은 일정을 정리한다.`;
+          if (hasOptionalWork(state)) return `${budget} 지금 남은 시간에 시작할 수 있는 업무가 없다.`;
           if (hasWorkFollowup(state)) return `오전 배정 ${state.workDoneToday}건 완료. 다음 배정이 열릴 때까지 가능한 행동을 고르세요.`;
           if (hasSurvival(state) && isTutorial(state)) {
             const remaining = state.remaining ? " 남은 오전 시간은 오후 시간에 더해지지 않습니다." : "";
@@ -691,7 +692,10 @@ function phaseStory() {
 
 function firstDayLesson() {
   if (!isTutorial(state)) return null;
-  if (hasOfficeClock(state) && state.phase === "lunch") return officeCopy("firstLunch");
+  if (hasOfficeClock(state) && state.phase === "lunch") {
+    if (!hasWorkFollowup(state)) return officeCopy("firstLunch");
+    return officeCopy(state.activeWork && !state.solvedToday ? "firstLunchResume" : hasAfternoonWork(state) ? "firstLunchOffer" : "firstLunchDone");
+  }
   if (hasOfficeClock(state) && (state.phase === "afternoon" || state.phase === "report") &&
       state.workDoneToday > 0 && !state.activeWork && !nextAssignment(state) && !state.scope) {
     return officeCopy(state.phase === "afternoon" ? "firstAfternoonComplete" : "firstReportComplete");
@@ -783,7 +787,7 @@ function renderScrum() {
 function submissionNextAction(choices) {
   if (!taskIsOpen(state) || !isCoding(state.phase) || !currentMission(state) || state.solvedToday || state.remaining >= codingCost(state)) return;
   const prepare = choices.find(({ id, disabled }) => id === "prepare" && !disabled);
-  return state.phase !== "overtime" && prepare ? prepare : choices.find(({ id }) => id === "next");
+  return state.phase !== "overtime" && prepare ? prepare : choices.find(({ id }) => id === "next" || id === "work-log");
 }
 
 function takeOfficeAction(id) {
@@ -833,7 +837,7 @@ function renderChoices() {
     heading.textContent = label;
     btn.append(heading);
     btn.disabled = busy || disabled;
-    if (promiseTime || detail && id !== "nextWork") {
+    if (promiseTime || detail && (id !== "nextWork" || offer?.optional)) {
       const description = document.createElement("span");
       description.className = "cost";
       if (promiseTime) {
@@ -874,11 +878,15 @@ function renderChoices() {
   const result = state.workResult;
   const showResult = !!result && (isCoding(state.phase) || state.phase === "lunch");
   $("work-result").classList.toggle("hidden", !showResult);
+  const breakdown = $("work-result-cost");
+  breakdown.classList.toggle("hidden", !showResult || result?.base == null);
   if (showResult) {
     $("work-result-elapsed").textContent = result.elapsed == null ? "—" : formatSeconds(result.elapsed);
     $("work-result-bonus").textContent = `+${result.speedBonus}`;
     $("work-result-spent").textContent = formatMinutes(result.spent);
-    $("work-result-remaining").textContent = formatMinutes(state.remaining);
+    $("work-result-remaining").textContent = formatMinutes(result.remaining ?? state.remaining);
+    if (result.base != null) breakdown.textContent =
+      `기본 차감 ${formatMinutes(result.base)} − 속도 절약 ${formatMinutes(result.saved)} = 최종 차감 ${formatMinutes(result.spent)}`;
   }
 }
 
@@ -944,6 +952,7 @@ function renderCoding() {
   const firstTask = hasSurvival(state) && isTutorial(state) && state.activeWork === OPENING_WORK;
   const next = submissionNextAction(options(state));
   const followup = next?.id === "next" && isTutorial(state) && state.phase === "afternoon" ? next.detail
+    : next?.id === "work-log" ? next.detail
     : isHalfDay(state) ? (hasSurvival(state) ? "정오 퇴근 준비에서 추가 근무를 고를 수 있어요." : "정오에 퇴근한 뒤 월요일에 이어서 할 수 있어요.")
     : isTutorial(state) && !hasOfficeClock(state) && state.phase === "morning"
     ? "퇴근 준비 후 야근을 선택하거나 다음 출근에 이어서 할 수 있어요."
@@ -989,7 +998,7 @@ function renderWorkChallenge() {
   const next = submissionNextAction(options(state));
   $("challenge-status").textContent = state.remaining < cost ?
     `남은 시간 ${formatMinutes(state.remaining)} · 제출에 ${formatMinutes(cost)} 필요` +
-      (next?.id === "next" && isTutorial(state) && state.phase === "afternoon" ? `. ${next.detail}` : "") : "";
+      (next?.id === "work-log" || (next?.id === "next" && isTutorial(state) && state.phase === "afternoon") ? `. ${next.detail}` : "") : "";
   $("challenge-next").classList.toggle("hidden", !next);
   $("challenge-next").textContent = next?.label ?? "";
   $("challenge-next").onclick = next ? () => takeOfficeAction(next.id) : null;

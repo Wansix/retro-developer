@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { DEBUG_PASS_MOVE, act, canSubmit, codingCost, currentMission, deferWork, delegateCodeWork, enableRelaxed, failCodeSubmission, isHalfDay, missionCount, missionNotice, newRun, officeTime, options, passWorkForDebug, playMinesAction, projectDay, recordFor, recordPaste, recordTaskTime, replayRun, searchAtWork, requestCodeReview, submitSolution, submitSpecialWork, useBurst } from "../src/office.js";
+import { hasAfternoonWork, nextAssignment } from "../src/office.js";
 import { MINE_BREAK_COST, MINE_WARNING_SECONDS, mineNeighbors } from "../src/mines.js";
 import { gradeWork, makeWork, WORK_TYPES, workOrder } from "../src/work-missions.js";
 import { SATURDAY_SHIFT_RULESET, formatDate, LANGUAGE_ASSIGNMENT_RULESET, OFFICE_CLOCK_RULESET, PROBLEM_BANK_RULESET, SHORT_PROJECT_RULESET, WORK_CONTENT_RULESET } from "../src/records-schema.js";
 import { DEPLOYMENT_WORK, PROJECT_GOAL, nextProjectWork, projectReady } from "../src/project-work.js";
-import { stressPenalty, SURVIVAL } from "../src/survival.js";
+import { stressPenalty, SURVIVAL, WORK_FOLLOWUP_RULESET } from "../src/survival.js";
 import { LANGUAGES, assignedLanguage } from "../src/office-languages.js";
 import { MODE_RULESET } from "../src/play-mode.js";
 import { normalizeCheckpoint } from "../src/run-checkpoint.js";
@@ -502,7 +503,7 @@ test("active elapsed time grades the same promise once, including relaxed and re
 });
 
 test("completion choices spend time, noon carries the active job and draft, and later offers persist into overtime", () => {
-  const run = newRun(3);
+  const run = newRun(3, undefined, WORK_FOLLOWUP_RULESET);
   step(run, "stack-none", "arrive", "promise-standard");
   assert.ok(submitSolution(run));
   assert.equal(act(run, "next"), false);
@@ -551,6 +552,126 @@ test("completion choices spend time, noon carries the active job and draft, and 
   step(run, "next");
   assert.equal(run.shift, 3);
   assert.deepEqual(normalizeCheckpoint({ state: run }).state.finishedWork, run.finishedWork);
+});
+
+test("saved morning time buys extra submissions while older proofs keep their original shift", () => {
+  function afterTwo(elapsed, ruleset) {
+    const run = newRun(3, undefined, ruleset);
+    step(run, "stack-none", "arrive", "promise-standard");
+    assert.ok(recordTaskTime(run, elapsed));
+    assert.ok(submitSolution(run));
+    assert.equal(run.workResult.spent, elapsed === 6 ? 13 : 44);
+    if (ruleset === undefined) {
+      assert.equal(run.workResult.base, elapsed === 6 ? 15 : 44);
+      assert.equal(run.workResult.saved, elapsed === 6 ? 2 : 0);
+    }
+    step(run, "midday-report", "coffee", "nextWork", "promise-standard");
+    assert.ok(recordTaskTime(run, 4));
+    assert.equal(submitSpecialWork(run, 1).passed, true);
+    assert.equal(run.remaining, elapsed === 6 ? 57 : 26);
+    return run;
+  }
+
+  const revisedFast = afterTwo(6);
+  const revisedSlow = afterTwo(67);
+  for (const [run, remaining] of [[revisedFast, 42], [revisedSlow, 11]]) {
+    step(run, "midday-report");
+    assert.equal(run.workResult, null);
+    assert.equal(run.phase, "morning");
+    assert.equal(run.remaining, remaining);
+    const original = afterTwo(remaining === 42 ? 6 : 67, WORK_FOLLOWUP_RULESET);
+    step(original, "midday-report");
+    assert.equal(original.phase, "lunch");
+    assert.equal(original.remaining, 0);
+    assert.equal(normalizeCheckpoint({ state: original }).state.phase, "lunch");
+  }
+
+  let fast = normalizeCheckpoint({ state: revisedFast }).state;
+  const acceptance = nextAssignment(fast);
+  assert.deepEqual(acceptance, nextAssignment(revisedFast));
+  assert.equal(acceptance.optional, true);
+  step(fast, "nextWork", "promise-standard");
+  assert.equal(currentMission(fast).id, acceptance.id);
+  assert.ok(recordTaskTime(fast, 4));
+  const draft = { id: acceptance.id, answer: acceptance.correct };
+  const savedWork = normalizeCheckpoint({ state: fast, workDraft: draft });
+  assert.deepEqual(savedWork.workDraft, draft);
+  fast = savedWork.state;
+  assert.equal(act(fast, "nextWork"), false);
+  assert.equal(submitSpecialWork(fast, acceptance.correct).passed, true);
+  const reward = fast.score;
+  assert.equal(submitSpecialWork(fast, acceptance.correct), null);
+  assert.equal(fast.score, reward);
+  assert.equal(fast.remaining, 29);
+  assert.equal(fast.workDoneToday, 3);
+  assert.equal(fast.progress, 2);
+  assert.deepEqual(fast.finishedOptionalWork, [acceptance.id]);
+  assert.notEqual(nextAssignment(fast).id, acceptance.id);
+  assert.deepEqual(normalizeCheckpoint({ state: fast }).state.finishedOptionalWork, [acceptance.id]);
+
+  assert.equal(act(revisedSlow, "nextWork"), false);
+  assert.equal(act(revisedSlow, "next"), false);
+  step(revisedSlow, "work-log");
+  assert.equal(officeTime(revisedSlow), "12:00");
+  assert.equal(hasAfternoonWork(revisedSlow), true);
+  step(revisedSlow, "rest");
+  assert.equal(revisedSlow.remaining, 255);
+  assert.equal(nextAssignment(revisedSlow).id, acceptance.id);
+  for (let i = 0; i < 4; i++) {
+    step(revisedSlow, "nextWork", "promise-standard");
+    const check = currentMission(revisedSlow);
+    assert.equal(check.optional, true);
+    assert.equal(submitSpecialWork(revisedSlow, check.correct).passed, true);
+  }
+  assert.equal(revisedSlow.progress, 2);
+  assert.equal(revisedSlow.workDoneToday, 6);
+  assert.equal(new Set(revisedSlow.finishedOptionalWork).size, 4);
+  assert.equal(nextAssignment(revisedSlow), null);
+  assert.deepEqual(normalizeCheckpoint({ state: revisedSlow }).state.finishedOptionalWork, revisedSlow.finishedOptionalWork);
+  survivalAdvance(revisedSlow, state => state.ending);
+  assert.equal(revisedSlow.completedDay, 13);
+  assert.equal(revisedSlow.progress, 16);
+  assert.equal(new Set(revisedSlow.finishedWork).size, 16);
+  assert.deepEqual(replayRun(revisedSlow), recordFor(revisedSlow));
+});
+
+test("the afternoon outlook has no assignment once every available check is done", () => {
+  const run = newRun(3);
+  step(run, "stack-none", "arrive", "promise-standard");
+  assert.ok(submitSolution(run));
+  for (let i = 0; i < 5; i++) {
+    step(run, "nextWork", "promise-standard");
+    assert.equal(submitSpecialWork(run, currentMission(run).correct).passed, true);
+  }
+  assert.equal(run.progress, 2);
+  assert.equal(run.finishedOptionalWork.length, 4);
+  while (run.phase === "morning") step(run, "work-log");
+  assert.equal(officeTime(run), "12:00");
+  assert.equal(hasAfternoonWork(run), false);
+  step(run, "rest");
+  assert.equal(nextAssignment(run), null);
+});
+
+test("writing work notes reaches noon without discarding an unaffordable task timer or draft", () => {
+  const run = newRun(3);
+  step(run, "stack-none", "arrive", "promise-standard");
+  assert.ok(submitSolution(run));
+  step(run, "midday-report", "coffee", "nextWork", "promise-standard");
+  assert.ok(recordTaskTime(run, 220));
+  assert.equal(recordTaskTime(run, 1), false);
+  assert.equal(run.remaining, 78);
+  assert.equal(run.phase, "morning");
+  for (let i = 0; i < 5; i++) step(run, "work-log");
+  assert.equal(run.remaining, 3);
+  step(run, "work-log");
+  assert.equal(run.phase, "lunch");
+  assert.equal(officeTime(run), "12:00");
+  const workDraft = { id: currentMission(run).id, answer: 1 };
+  const saved = normalizeCheckpoint({ state: run, workDraft });
+  assert.deepEqual(saved.workDraft, workDraft);
+  step(saved.state, "rest");
+  assert.equal(saved.state.task.elapsed, 220);
+  assert.equal(submitSpecialWork(saved.state, 1).passed, true);
 });
 
 test("unsubmitted work carries over the lunch break and Friday reserves enough time for the project meeting", () => {

@@ -1,12 +1,12 @@
 import { isPlayMode, MODE_RULESET, playMode } from "./play-mode.js";
 import { ARCHITECTURE, AUTOMATION, CODE_REVIEW, DEPARTMENTS, ENDINGS, EXTRA_TICKETS, LUNCH, OFFICE_EVENTS, TICKETS } from "./office-content.js";
 import { MISSIONS } from "./missions.js";
-import { CHAINED_WORK_RULESET, DIRECT_ASSIGNMENT_RULESET, FUNDAMENTALS_RULESET, LANGUAGE_ASSIGNMENT_RULESET, OFFICE_CLOCK_RULESET, PROBLEM_BANK_RULESET, PROJECT_WORKDAYS, RULESET, SATURDAY_SHIFT_RULESET, SCRUM_RULESET, SHORT_PROJECT_RULESET, TOTAL_DAYS, WORK_CONTENT_RULESET, calendarDayForWorkday, formatMinutes, formatSeconds, workdayForCalendarDay } from "./records-schema.js";
+import { CHAINED_WORK_RULESET, DIRECT_ASSIGNMENT_RULESET, FUNDAMENTALS_RULESET, LANGUAGE_ASSIGNMENT_RULESET, OFFICE_CLOCK_RULESET, OPTIONAL_WORK_RULESET, PROBLEM_BANK_RULESET, PROJECT_WORKDAYS, RULESET, SATURDAY_SHIFT_RULESET, SCRUM_RULESET, SHORT_PROJECT_RULESET, TOTAL_DAYS, WORK_CONTENT_RULESET, calendarDayForWorkday, formatMinutes, formatSeconds, workdayForCalendarDay } from "./records-schema.js";
 import { SCRUM_REPORTS, beginScrumDay, finishScrumDay, finishScrumRun, handleScrum, initScrum, markMorningDelivery } from "./scrum.js";
-import { makeWork, gradeWork, problemBankWorkOrder, shortWorkOrder, workOrder, WORK_TYPES } from "./work-missions.js";
+import { makeWork, gradeWork, optionalWorkOrder, problemBankWorkOrder, shortWorkOrder, workOrder, WORK_TYPES } from "./work-missions.js";
 import { applyLeisure, award, canOpenLeisure, initLeisure } from "./mines.js";
 import { DEPLOYMENT_WORK, OPENING_WORK, PROJECT_GOAL, nextProjectWork, projectReady, projectWorkDeck } from "./project-work.js";
-import { beginTask, daysUntilDelivery, hasSurvival, hasWorkFollowup, lowHealthStress, SHIFT_STORIES, SURVIVAL, taskCost, taskLimitSeconds, taskOverdue, taskSpeedBonus, timePromises } from "./survival.js";
+import { beginTask, daysUntilDelivery, hasSurvival, hasWorkFollowup, lowHealthStress, SHIFT_STORIES, SURVIVAL, taskCost, taskCostBeforeSpeed, taskLimitSeconds, taskOverdue, taskSpeedBonus, timePromises } from "./survival.js";
 import { INTERNET_ALERTS, internetItem, internetQuote } from "./intranet-feed.js";
 import { assignedLanguage, LANGUAGES } from "./office-languages.js";
 
@@ -55,6 +55,7 @@ const WORK_END = 18 * 60;
 const OVERTIME_MINUTES = 185;
 const MIDDAY_REPORT_MINUTES = 15;
 const COFFEE_MINUTES = 15;
+const WORK_LOG_MINUTES = 15;
 const reportStart = s => WORK_END - (isFriday(s.day) ? 95 : 45);
 
 function officeMinutes(s, phase = s.phase) {
@@ -79,12 +80,34 @@ export const currentMission = (s) => hasWorkContent(s)
   ? makeWork(hasChainedWork(s) ? s.activeWork : s.workOrder[s.progress], s.seed, s.language)
   : MISSIONS[s.progress];
 export const missionCount = (s) => hasChainedWork(s) ? PROJECT_GOAL.work : hasWorkContent(s) ? s.workOrder.length : MISSIONS.length;
-export const nextAssignment = (s) => hasChainedWork(s) && !s.activeWork ? makeWork(nextProjectWork(s), s.seed, s.language) : null;
+export const hasOptionalWork = s => s.ruleset >= OPTIONAL_WORK_RULESET;
+
+function nextAssignmentEntry(s) {
+  if (!hasChainedWork(s) || s.activeWork) return null;
+  const key = nextProjectWork(s);
+  const work = makeWork(key, s.seed, s.language);
+  const project = work ? { key, work } : null;
+  if (!hasOptionalWork(s) || !isCoding(s.phase) || s.deliverySubmitted || !s.finishedWork.includes(OPENING_WORK) ||
+      (work && s.remaining >= codingCost(s, work))) return project;
+  const optional = optionalWorkOrder(s.seed).find(id => !s.finishedOptionalWork.includes(id));
+  if (!optional) return project;
+  const check = makeWork(optional, s.seed, s.language);
+  return s.remaining >= codingCost(s, check) ? { key: optional, work: check } : project;
+}
+
+export const nextAssignment = s => nextAssignmentEntry(s)?.work ?? null;
+export function hasAfternoonWork(s) {
+  if (s.activeWork) return !s.solvedToday;
+  const afternoon = { ...s, phase: "afternoon", remaining: reportStart(s) - LUNCH_END };
+  const work = nextAssignment(afternoon);
+  return !!work && afternoon.remaining >= codingCost(afternoon, work);
+}
+
 export const missionNotice = (s) => {
   const work = currentMission(s) ?? nextAssignment(s);
   if (!work) return null;
   const estimate = hasSurvival(s) ? formatMinutes(timePromises(s, work)[1].minutes) : work.estimate;
-  return { title: work.notice ?? work.title, estimate };
+  return { title: work.notice ?? work.title, estimate, ...(work.optional ? { optional: true } : {}) };
 };
 export const hasDirectAssignments = (s) => s.ruleset >= DIRECT_ASSIGNMENT_RULESET;
 export const isTutorial = (s) => hasDirectAssignments(s) && s.shift === 1;
@@ -127,6 +150,7 @@ export function newRun(seed = crypto.getRandomValues(new Uint32Array(1))[0], id 
     run.finishedWork = [];
     run.deliverySubmitted = false;
   }
+  if (hasOptionalWork(run)) run.finishedOptionalWork = [];
   if (hasProblemBank(run)) {
     run.stats.codeReviews = 0;
     run.stats.codeDelegations = 0;
@@ -245,9 +269,13 @@ function settleCosts(s) {
 
 function settleMorning(s) {
   if (!automaticLunch(s) || s.ending || s.leisure?.open) return;
-  if (s.activeWork ? !s.solvedToday && s.remaining >= codingCost(s) :
-    survivalWorkOptions(s).some(({ disabled }) => !disabled)) return;
-  spendTime(s, s.remaining);
+  if (hasOptionalWork(s)) {
+    if (s.remaining > 0) return;
+  } else {
+    if (s.activeWork ? !s.solvedToday && s.remaining >= codingCost(s) :
+      survivalWorkOptions(s).some(({ disabled }) => !disabled)) return;
+    spendTime(s, s.remaining);
+  }
   advanceFromCoding(s);
   if (!s.burst.remaining && s.burst.effort) settleBurst(s);
   if (s.ending) return;
@@ -255,8 +283,12 @@ function settleMorning(s) {
     "오전 일정이 끝나 12:00 점심시간으로 이동했습니다."];
 }
 
+export function pausesForNoon(s) {
+  return hasOptionalWork(s) && automaticLunch(s) && !!s.task && !canSubmit(s) && !s.leisure?.open;
+}
+
 export function recordTaskTime(s, seconds, researching = false) {
-  if (!hasSurvival(s) || !s.task || !mayWork(s) ||
+  if (!hasSurvival(s) || !s.task || !mayWork(s) || pausesForNoon(s) ||
       !Number.isInteger(seconds) || seconds < 1 || s.task.elapsed + seconds > SURVIVAL.timer.sessionCapSeconds) return false;
   const wasOverdue = taskOverdue(s.task);
   s.task.elapsed += seconds;
@@ -485,6 +517,7 @@ function completeWork(s, mission, move) {
   s.moves.push(move);
   const before = s.remaining;
   const minutes = codingCost(s);
+  const base = hasOptionalWork(s) ? taskCostBeforeSpeed(s, mission) : null;
   const normalMinutes = hasSurvival(s) && s.burst.remaining ? codingCost({ ...s, burst: null }, mission) : minutes;
   if (!mission.type || mission.type === "code") chargeCoding(s, minutes);
   else spendTime(s, minutes);
@@ -511,12 +544,15 @@ function completeWork(s, mission, move) {
   if (move !== DEBUG_PASS_MOVE) creditInternetHelp(s, mission);
   advanceWork(s);
   const reward = mission.reward ?? { score: 14, hp: -3, stress: -4 };
-  if (hasWorkFollowup(s)) s.workResult = { elapsed: task?.elapsed ?? null, speedBonus, spent: before - s.remaining };
+  if (hasWorkFollowup(s)) {
+    s.workResult = { elapsed: task?.elapsed ?? null, speedBonus, spent: before - s.remaining };
+    if (hasOptionalWork(s)) Object.assign(s.workResult, { base, saved: base - minutes, remaining: s.remaining });
+  }
   change(s, timed ? { ...reward, score: reward.score + speedBonus, stress: (reward.stress ?? 0) + (overdue ? 5 : 0) } : reward);
   s.effects = [move === DEBUG_PASS_MOVE ? "디버그로 검수 성공을 처리했다." :
     mission.explanation ?? (mission.fromBank ? "공개·숨겨진 테스트를 모두 통과했다." : "기능 검수를 통과했다.")];
-  if (hasChainedWork(s)) s.effects[0] += ` 업무 +1건 · ${timed ? "평판" : "평가"} +${reward.score + speedBonus} · 시간 −${formatMinutes(s.workResult?.spent ?? minutes)}`;
-  if ((!timed || (s.score >= SURVIVAL.reputation.ace && s.shift <= 10 && !s.aceAssigned)) && !isTutorial(s) && s.phase === "morning" && (s.ruleset < FUNDAMENTALS_RULESET || s.shift > 3) &&
+  if (hasChainedWork(s)) s.effects[0] += ` ${mission.optional ? "선택 업무" : "업무"} +1건 · ${timed ? "평판" : "평가"} +${reward.score + speedBonus} · 시간 −${formatMinutes(s.workResult?.spent ?? minutes)}`;
+  if (!mission.optional && (!timed || (s.score >= SURVIVAL.reputation.ace && s.shift <= 10 && !s.aceAssigned)) && !isTutorial(s) && s.phase === "morning" && (s.ruleset < FUNDAMENTALS_RULESET || s.shift > 3) &&
       s.remaining >= (hasChainedWork(s) ? 75 : 35) &&
       (!hasChainedWork(s) || s.workDoneToday === 1)) {
     change(s, { scope: 1 });
@@ -530,19 +566,20 @@ function completeWork(s, mission, move) {
 }
 
 function advanceWork(s) {
+  const optional = hasOptionalWork(s) && currentMission(s)?.optional;
   s.cost = 0;
   s.solvedToday = true;
-  s.progress++;
+  if (!optional) s.progress++;
   if (hasChainedWork(s)) {
     if (s.activeWork === DEPLOYMENT_WORK) {
       s.deliverySubmitted = true;
       if (hasSurvival(s)) s.deliveryMinute = officeMinutes(s);
     }
-    s.finishedWork.push(s.activeWork);
+    (optional ? s.finishedOptionalWork : s.finishedWork).push(s.activeWork);
     s.activeWork = null;
     s.workDoneToday++;
   }
-  if (s.scrum && s.phase === "morning") markMorningDelivery(s);
+  if (!optional && s.scrum && s.phase === "morning") markMorningDelivery(s);
 }
 
 function workFailure(s, mission, move, baseMinutes = RETRY_MINUTES, stress = 6) {
@@ -593,6 +630,10 @@ export function playMinesAction(s, action, value) {
   const previous = s.remaining;
   const result = applyLeisure(s, action, value, canPlayMines(s));
   if (!result) return false;
+  if (hasOptionalWork(s) && action === "open") {
+    s.workResult = null;
+    s.effects = [];
+  }
   if (action === "tick") {
     const previous = s.moves.at(-1);
     if (Array.isArray(previous) && previous[0] === "mine" && previous[1] === "tick" && previous[2] + result <= 120) {
@@ -682,7 +723,7 @@ function choice(id, label, detail = "", disabled = false) {
 
 export function firstDayReportSummary(s) {
   const active = currentMission(s);
-  const offered = nextAssignment(s);
+  const offered = s.activeWork ? null : makeWork(nextProjectWork(s), s.seed, s.language);
   const parts = [`완료 ${s.workDoneToday}건`];
   if (active) parts.push(`배정 후 미완료 ‘${active.title}’`);
   if (offered) parts.push(`미배정 ‘${offered.notice ?? offered.title}’`);
@@ -711,8 +752,8 @@ export function needsAssignment(s) {
     (!!currentMission(s) && (s.shift === 1 || s.day % 7 === 1 || isFriday(s.day)));
 }
 
-function receiveProjectWork(s) {
-  s.activeWork = nextProjectWork(s);
+function receiveProjectWork(s, key = nextProjectWork(s)) {
+  s.activeWork = key;
   s.solvedToday = false;
   if (hasWorkFollowup(s)) s.workResult = null;
   s.scrum.today.mission ??= missionNotice(s)?.title;
@@ -977,11 +1018,14 @@ function survivalWorkOptions(s) {
   }
   const cleanup = s.scope && !s.task;
   const canNegotiate = s.stats.reportTrust >= SURVIVAL.meetingTrust.high || s.relations.planning >= 2 || s.relations.qa >= 3;
-  const completed = hasWorkFollowup(s) && !!s.workResult && !s.activeWork && !s.deliverySubmitted;
+  const completed = hasWorkFollowup(s) && !s.activeWork && !s.deliverySubmitted &&
+    (hasOptionalWork(s) ? s.solvedToday && s.workDoneToday > 0 : !!s.workResult);
   const coffee = !s.coffee && (completed || !isTutorial(s) && (!cleanup || !canNegotiate || !offered));
   const overtimeCoffee = completed && s.phase === "overtime" ? ` · 야근 소모 체력 −${COFFEE_MINUTES * SURVIVAL.overtime.hpPerHour / 60}` : "";
+  const canStart = offered && budget >= codingCost(s, offered);
   const actions = [
-    ...(offered && budget >= codingCost(s, offered) ? [choice("nextWork", completed ? "다음 업무 시작" : "다음 업무 받기", `${offered.notice ?? offered.title} · 예상 ${missionNotice(s).estimate}`)] : []),
+    ...(canStart ? [choice("nextWork", completed ? "다음 업무 시작" : "다음 업무 받기",
+      offered.optional ? `빠른 제출 시 최소 ${formatMinutes(codingCost(s, offered))} 차감` : `${offered.notice ?? offered.title} · 예상 ${missionNotice(s).estimate}`)] : []),
     ...(completed && s.workDoneToday > s.reportedWork && budget >= MIDDAY_REPORT_MINUTES ?
       [choice("midday-report", "중간 업무보고", `회의 ${formatMinutes(MIDDAY_REPORT_MINUTES)} · 완료 건수 공유`)] : []),
     ...(cleanup ? [choice("cleanup", "추가 일감 1건 정리", `시간 ${SURVIVAL.scopeMinutes}분`, budget < SURVIVAL.scopeMinutes)] : []),
@@ -990,6 +1034,10 @@ function survivalWorkOptions(s) {
     ...(coffee ? [choice("coffee", completed ? "커피 휴식" : "커피 한 잔", `시간 ${formatMinutes(COFFEE_MINUTES)} · 체력 +5 · 스트레스 −12${overtimeCoffee}`, budget < COFFEE_MINUTES)] : []),
   ];
   const available = hasWorkFollowup(s) ? actions : actions.slice(0, 3);
+  if (hasOptionalWork(s) && automaticLunch(s) && budget > 0 && !canStart && !canSubmit(s)) {
+    const time = formatMinutes(Math.min(budget, WORK_LOG_MINUTES));
+    available.push(choice("work-log", `업무 기록 정리 · ${time}`, mission ? "정오에 멈춘 업무는 점심 뒤 이어서 할 수 있습니다." : "검수 결과와 메모를 정리합니다."));
+  }
   return automaticLunch(s) ? available : [...available, next];
 }
 
@@ -1084,6 +1132,10 @@ export function deferWork(s) {
 export function act(s, id) {
   const selected = options(s).find((entry) => entry.id === id);
   if (!selected || selected.disabled) return false;
+  if (hasOptionalWork(s) && s.workResult) {
+    s.workResult = null;
+    s.effects = [];
+  }
   s.moves.push(id);
   switch (s.phase) {
     case "sunday":
@@ -1171,12 +1223,16 @@ export function act(s, id) {
         s.memory.scopeRemoved++;
         s.effects = ["담당자와 서명한 변경 요청서를 보관했다. 추가 일감 −1건."];
       } else if (id === "nextWork") {
-        receiveProjectWork(s);
+        receiveProjectWork(s, nextAssignmentEntry(s).key);
         s.effects = [];
       } else if (id === "midday-report") {
         change(s, { meeting: MIDDAY_REPORT_MINUTES });
         s.reportedWork = s.workDoneToday;
-        s.effects = [`김 과장에게 완료 ${s.workDoneToday}건을 공유했습니다. 회의 ${formatMinutes(MIDDAY_REPORT_MINUTES)} 뒤 업무를 계속할 수 있습니다.`];
+        const summary = `김 과장에게 완료 ${s.workDoneToday}건을 공유했습니다. 회의 ${formatMinutes(MIDDAY_REPORT_MINUTES)}`;
+        s.effects = [hasOptionalWork(s) ? summary + "을 썼습니다." : summary + " 뒤 업무를 계속할 수 있습니다."];
+      } else if (id === "work-log") {
+        const spent = spendTime(s, WORK_LOG_MINUTES);
+        s.effects = [`업무 기록을 ${formatMinutes(spent)} 동안 정리했습니다.`];
       } else if (id === "next") {
         s.effects = [];
         if (s.phase === "overtime") {

@@ -1,4 +1,4 @@
-import { burstRecoveryCost, canBurst, canSubmit, codingCost, currentMission, isCoding, recordTaskTime } from "./office.js";
+import { burstRecoveryCost, canBurst, canSubmit, codingCost, currentMission, isCoding, pausesForNoon, recordTaskTime } from "./office.js";
 import { formatMinutes, formatSeconds } from "./records-schema.js";
 import { daysUntilDelivery, hasSurvival, SURVIVAL } from "./survival.js";
 import { playDeadlineCue } from "./dialogue.js";
@@ -55,7 +55,7 @@ export function mountWorkTimer({ getState, isActive, isPaused, researching, save
     const s = getState();
     const active = !!s && hasSurvival(s) && !s.ending && isActive();
     const task = active ? s.task : null;
-    const paused = !active || !task || !isCoding(s.phase) || isPaused();
+    const paused = !active || !task || !isCoding(s.phase) || pausesForNoon(s) || isPaused();
     const now = performance.now();
     if (task !== tracked) {
       tracked = task;
@@ -84,6 +84,7 @@ export function mountWorkTimer({ getState, isActive, isPaused, researching, save
         if (!paused) {
           button.textContent = `업무 제출 · ${formatMinutes(codingCost(s))}`;
           const canAfford = canSubmit(s);
+          if (pausesForNoon(s)) ticking = false;
           if (affordable !== undefined && canAfford !== affordable) onBudgetChange();
           affordable = canAfford;
         }
@@ -94,7 +95,7 @@ export function mountWorkTimer({ getState, isActive, isPaused, researching, save
       task.subsecond = carry;
       if (affordable === undefined) affordable = canSubmit(s);
     }
-    paint(s, active, task, isPaused());
+    paint(s, active, task, isPaused() || (active && pausesForNoon(s)));
     const music = active && effects.checked && (focused || daysUntilDelivery(s) <= 1) && !document.hidden;
     if (music && now >= musicTick) {
       musicTick = now + (focused ? 1150 : 2400);

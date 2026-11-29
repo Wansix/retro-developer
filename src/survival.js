@@ -65,7 +65,7 @@ export function taskSpeedBonus(task) {
   return task.missed ? 0 : Math.floor(MAX_SPEED_BONUS * Math.max(0, limit - task.elapsed) / limit);
 }
 
-export function taskCost(state, mission) {
+export function taskCostBeforeSpeed(state, mission) {
   const task = state.task;
   const active = !!state.burst?.remaining;
   const factor = active ? SURVIVAL.burst.speed : 1;
@@ -79,9 +79,13 @@ export function taskCost(state, mission) {
   const base = Math.max(floor, actual - already) + extra;
   const focused = Math.min(state.burst?.remaining ?? 0, Math.ceil(base / factor));
   const tail = Math.max(0, base - focused * factor);
-  const cost = active ? focused + tail + (tail ? stress : 0) : base + stress;
+  return active ? focused + tail + (tail ? stress : 0) : base + stress;
+}
+
+export function taskCost(state, mission) {
+  const cost = taskCostBeforeSpeed(state, mission);
   if (!hasWorkFollowup(state)) return cost;
-  const speed = task ? taskSpeedBonus(task) : MAX_SPEED_BONUS;
+  const speed = state.task ? taskSpeedBonus(state.task) : MAX_SPEED_BONUS;
   return cost - Math.floor(cost * speed / SPEED_DISCOUNT_DIVISOR);
 }
 
