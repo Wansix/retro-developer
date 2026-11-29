@@ -246,7 +246,7 @@ const taskTimer = mountWorkTimer({
   getState: () => state,
   isActive: inOffice,
   isPaused: () => readingFirstLesson() || busy || document.hidden || !!state?.leisure?.open || !!officeLines.length ||
-    !!$("office-scene").dataset.speaking || !!document.querySelector("dialog[open]") || coworkerHelp.matches(":popover-open"),
+    !!$("office-scene").dataset.speaking || !!document.querySelector("dialog[open]") || coworkerHelp.matches(":popover-open") || $("work-vitals").matches(":popover-open"),
   researching: () => $("desk-internet").contains(document.activeElement),
   save: checkpoint,
   onDefer() {
@@ -543,8 +543,13 @@ function hud() {
   const progress = Math.min(state.progress, missionCount(state));
   const learning = isTutorial(state);
   const beforeFirstWork = learning && ["arrive", "scrum", "assign"].includes(state.phase);
+  const solving = learning && isCoding(state.phase) && !!state.task;
+  $("screen-office").classList.toggle("first-day-solving", solving);
+  $("vitals-open").classList.toggle("hidden", !solving);
+  $("work-vitals-values").textContent = `체력 ${state.hp} · 스트레스 ${state.stress}`;
+  if (!solving && $("work-vitals").matches(":popover-open")) $("work-vitals").hidePopover();
   $("hud-dday").parentElement.classList.toggle("hidden", learning);
-  $("hud-hp").parentElement.classList.toggle("hidden", beforeFirstWork);
+  $("hud-hp").parentElement.classList.toggle("hidden", beforeFirstWork || solving);
   $("hud-progress").parentElement.classList.toggle("hidden", learning && !progress);
   $("hud-score").parentElement.classList.toggle("hidden", learning && !progress);
   $("hud-scope").parentElement.classList.toggle("hidden", learning && !state.scope);
@@ -555,7 +560,7 @@ function hud() {
   $("hud-scope").textContent = `${state.scope}건`;
   $("hud-time-item").classList.toggle("hidden", !isCoding(state.phase));
   $("hud-time").textContent = formatMinutes(state.remaining);
-  $("hud-stress-item").classList.toggle("hidden", !hasWorkContent(state) || beforeFirstWork);
+  $("hud-stress-item").classList.toggle("hidden", !hasWorkContent(state) || beforeFirstWork || solving);
   $("hud-stress").textContent = state.stress ?? "";
   $("mines-launch").classList.toggle("hidden", !hasWorkContent(state) || !isCoding(state.phase) || (learning && !progress));
   $("scrum-trust").classList.toggle("hidden", !state.scrum || learning);
@@ -855,7 +860,11 @@ function renderChoices() {
   const inline = submissionNextAction(choices);
   const offer = choices.some(({ id }) => id === "nextWork") ? missionNotice(state) : null;
   const actions = choice => offer && ["nextWork", "next", "midday-report", "coffee"].includes(choice.id);
+  const result = state.workResult;
+  const showResult = !!result && (isCoding(state.phase) || state.phase === "lunch");
+  const firstResult = showResult && !!offer && isTutorial(state) && state.workDoneToday === 1 && state.phase === "morning";
   function actionButton({ id, label, detail, disabled, promiseTime }) {
+    if (id === "nextWork" && firstResult) detail = offer.title;
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "act-btn";
@@ -871,7 +880,7 @@ function renderChoices() {
     heading.textContent = label;
     btn.append(heading);
     btn.disabled = busy || disabled;
-    if (promiseTime || detail && (id !== "nextWork" || offer?.optional)) {
+    if (promiseTime || detail && (id !== "nextWork" || firstResult || offer?.optional)) {
       const description = document.createElement("span");
       description.className = "cost";
       if (promiseTime) {
@@ -909,14 +918,18 @@ function renderChoices() {
     $("work-offer-remaining").textContent = `남은 근무 시간 ${formatMinutes(state.remaining)}`;
   }
   $("work-offer-actions").replaceChildren(...choices.filter(actions).map(actionButton));
-  const result = state.workResult;
-  const showResult = !!result && (isCoding(state.phase) || state.phase === "lunch");
+  $("screen-office").classList.toggle("first-work-result", firstResult);
+  $("work-result-title").textContent = firstResult ? "첫인사 출력 완료" : "업무 완료";
+  const details = $("work-result-details");
+  if (firstResult && details.parentElement === $("work-result")) offerPanel.after(details);
+  if (!firstResult && details.parentElement !== $("work-result")) $("work-result").append(details);
+  if (!showResult) details.open = false;
   $("work-result").classList.toggle("hidden", !showResult);
   const breakdown = $("work-result-cost");
   breakdown.classList.toggle("hidden", !showResult || result?.base == null);
   if (showResult) {
     const speedScore = result.speedBonus < 0 ? `−${-result.speedBonus}` : `+${result.speedBonus}`;
-    $("work-result-summary").textContent = `속도 평판 ${speedScore} · ${formatMinutes(result.spent)} 차감 · ${formatMinutes(result.remaining ?? state.remaining)} 남음`;
+    $("work-result-summary").textContent = firstResult ? `속도 평판 ${speedScore} · 오전 ${formatMinutes(state.remaining)}` : `속도 평판 ${speedScore} · ${formatMinutes(result.spent)} 차감 · ${formatMinutes(result.remaining ?? state.remaining)} 남음`;
     $("work-result-elapsed").textContent = result.elapsed == null ? "—" : formatSeconds(result.elapsed);
     $("work-result-bonus").textContent = speedScore;
     $("work-result-spent").textContent = formatMinutes(result.spent);
@@ -1091,6 +1104,10 @@ function renderOffice(focus = false, { reaction } = {}) {
   checkpoint();
   if (focus) {
     let target = $("name-form").classList.contains("hidden") ? activePane ?? "shift-title" : "player-name";
+    if ($("screen-office").classList.contains("first-work-result")) {
+      target = "work-result-title";
+      $("work-panel").scrollTop = 0;
+    }
     if (target === "mission-title" && $("mission-panel").inert) target = "internet-view";
     if (readingFirstLesson()) target = "lesson-next";
     $(target).focus({ preventScroll: true });

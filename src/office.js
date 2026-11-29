@@ -1031,6 +1031,9 @@ function survivalWorkOptions(s) {
   const completed = hasWorkFollowup(s) && !s.activeWork && !s.deliverySubmitted &&
     (hasOptionalWork(s) ? s.solvedToday && s.workDoneToday > 0 : !!s.workResult);
   const coffee = !s.coffee && (completed || !isTutorial(s) && (!cleanup || !canNegotiate || !offered));
+  const coffeeVitals = isTutorial(s) && s.phase !== "overtime" && !s.burst?.remaining
+    ? `체력 ${s.hp} → ${Math.min(100, s.hp + 5)} · 스트레스 ${s.stress} → ${Math.max(0, s.stress - 12)}`
+    : "체력 +5 · 스트레스 −12";
   const overtimeCoffee = completed && s.phase === "overtime" ? ` · 야근 소모 체력 −${COFFEE_MINUTES * SURVIVAL.overtime.hpPerHour / 60}` : "";
   const canStart = offered && budget >= codingCost(s, offered);
   const actions = [
@@ -1041,7 +1044,7 @@ function survivalWorkOptions(s) {
     ...(cleanup ? [choice("cleanup", "추가 일감 1건 정리", `시간 ${SURVIVAL.scopeMinutes}분`, budget < SURVIVAL.scopeMinutes)] : []),
     ...(cleanup && canNegotiate ? [choice("scope-agreement", "추가 일감 1건 범위 제외", "담당자 서명 · 회의 20분", budget < SURVIVAL.scopeMeeting)] : []),
     ...(s.activeWork === OPENING_WORK && !s.hint && s.task ? [internetHelpChoice(s)] : []),
-    ...(coffee ? [choice("coffee", completed ? "커피 휴식" : "커피 한 잔", `시간 ${formatMinutes(COFFEE_MINUTES)} · 체력 +5 · 스트레스 −12${overtimeCoffee}`, budget < COFFEE_MINUTES)] : []),
+    ...(coffee ? [choice("coffee", completed ? "커피 휴식" : "커피 한 잔", `시간 ${formatMinutes(COFFEE_MINUTES)} · ${coffeeVitals}${overtimeCoffee}`, budget < COFFEE_MINUTES)] : []),
   ];
   const available = hasWorkFollowup(s) ? actions : actions.slice(0, 3);
   if (hasOptionalWork(s) && automaticLunch(s) && budget > 0 && !canStart && !canSubmit(s)) {

@@ -146,6 +146,8 @@
       <div class="hud-item"><span class="hud-label"><span class="stat-icon" aria-hidden="true">▦</span>입사</span><strong id="hud-date"></strong></div>
       <div class="hud-item"><span class="hud-label"><span class="stat-icon deadline-icon" aria-hidden="true">⚑</span>마감</span><strong id="hud-dday"></strong></div>
       <div id="hud-time-item" class="hud-item hidden"><span class="hud-label"><span class="stat-icon time-icon" aria-hidden="true">◷</span>업무 시간</span><strong id="hud-time"></strong><span id="internet-time-loss" aria-hidden="true"></span></div>
+      <button id="vitals-open" class="act-btn hidden" popovertarget="work-vitals" type="button">내 상태</button>
+      <div id="work-vitals" popover><strong>내 상태</strong><p id="work-vitals-values"></p><button class="btn" popovertarget="work-vitals" popovertargetaction="hide" type="button">닫기</button></div>
       <div class="hud-item gauge"><span class="hud-label"><span class="stat-icon health-icon" aria-hidden="true">♥</span>체력</span>
         <div class="bar" aria-hidden="true"><div id="bar-hp" class="bar-fill hp"></div></div><span id="hud-hp" class="hud-val"></span>
       </div>
@@ -340,9 +342,9 @@
           </section>
         </section>
         <section id="work-result" class="work-result hidden" aria-labelledby="work-result-title">
-          <h2 id="work-result-title">업무 완료</h2>
+          <h2 id="work-result-title" tabindex="-1">업무 완료</h2>
           <p id="work-result-summary"></p>
-          <details class="work-result-details">
+          <details id="work-result-details" class="work-result-details">
             <summary>완료 내역 자세히 보기</summary>
           <dl class="work-result-metrics">
             <div class="work-result-metric work-result-elapsed"><dt>실제 소요</dt><dd id="work-result-elapsed"></dd></div>
