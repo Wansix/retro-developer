@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
 <title>옛날 개발자 v0.11.0 — 퇴근하고 싶다</title>
-<link rel="stylesheet" href="src/style.css?v=51">
+<link rel="stylesheet" href="src/style.css?v=52">
 </head>
 <body>
   <!-- 타이틀 -->
@@ -333,6 +333,23 @@
             <div id="internet-view" tabindex="0" aria-live="polite"></div>
           </section>
         </section>
+        <section id="work-result" class="work-result hidden" aria-labelledby="work-result-title">
+          <h2 id="work-result-title">업무 완료</h2>
+          <dl class="work-result-metrics">
+            <div class="work-result-metric work-result-elapsed"><dt>실제 소요</dt><dd id="work-result-elapsed"></dd></div>
+            <div class="work-result-metric work-result-bonus"><dt>속도 평판 보너스</dt><dd id="work-result-bonus"></dd></div>
+            <div class="work-result-metric work-result-spent"><dt>차감한 근무 시간</dt><dd id="work-result-spent"></dd></div>
+            <div class="work-result-metric work-result-remaining"><dt>남은 근무 시간</dt><dd id="work-result-remaining"></dd></div>
+          </dl>
+        </section>
+        <section id="work-offer" class="work-offer hidden" aria-labelledby="work-offer-title">
+          <h2 id="work-offer-title" class="work-offer-title"></h2>
+          <p class="work-offer-times">
+            <span id="work-offer-estimate" class="work-offer-estimate"></span>
+            <span id="work-offer-remaining" class="work-offer-remaining"></span>
+          </p>
+          <div id="work-offer-actions" class="work-offer-actions"></div>
+        </section>
         <div id="choices"></div>
       </main>
       <aside id="office-aside">
@@ -472,6 +489,6 @@
       <button id="records-back" class="btn">돌아가기</button>
     </div>
   </section>
-  <script type="module" src="src/main.js?v=50"></script>
+  <script type="module" src="src/main.js?v=52"></script>
 </body>
 </html>

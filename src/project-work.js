@@ -1,4 +1,4 @@
-import { hasSurvival, SURVIVAL } from "./survival.js";
+import { hasSurvival, hasWorkFollowup, SURVIVAL } from "./survival.js";
 import { problemDeck, problemKeys } from "./code-problem-bank.js";
 import { FUNDAMENTAL_DAYS } from "./code-fundamentals.js";
 import { seedValue, seededShuffle } from "./seeded.js";
@@ -78,8 +78,9 @@ export function nextProjectWork(state) {
   } else if (!state.deliverySubmitted && state.shift >= PROJECT_GOAL.deploymentDay && state.progress >= PROJECT_GOAL.work - 1) {
     return DEPLOYMENT_WORK;
   }
+  const openingDone = hasWorkFollowup(state) && state.shift === 1 && state.phase === "morning" && state.finishedWork.includes(OPENING_WORK);
   return state.workOrder.find(({ day, key, afterLunch }) => day <= state.shift && !state.finishedWork.includes(key) &&
-    (!afterLunch || day < state.shift || ["afternoon", "report", "leave", "overtime"].includes(state.phase)))?.key ?? null;
+    (!afterLunch || openingDone || day < state.shift || ["afternoon", "report", "leave", "overtime"].includes(state.phase)))?.key ?? null;
 }
 
 export function projectReady(state, score = state.score) {

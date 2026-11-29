@@ -1,4 +1,4 @@
-import { canPlayMines, playMinesAction } from "./office.js";
+import { canPlayMines, isTutorial, playMinesAction } from "./office.js";
 import { MINE_BREAK_COST, MINE_COUNT, MINE_SIZE, nearbyMines } from "./mines.js";
 import { formatMinutes } from "./records-schema.js";
 
@@ -37,6 +37,9 @@ export function mountMinesWindow({ state, active, busy, recordBest, onChange, on
     if (visible && !dialog.open) dialog.showModal();
     if (!visible && dialog.open) dialog.close();
     launch.disabled = !run || !active() || busy() || !canPlayMines(run) || dialog.open;
+    const label = "▦ 지뢰찾기";
+    text("mines-launch", !launch.disabled && isTutorial(run) && run.phase === "morning" ?
+      `${label} · 열기 ${formatMinutes(MINE_BREAK_COST)}` : label);
     launch.title = leisure?.cooldown ? "이 대리: 김 과장이 지나갈 때까지만 기다려." : `한 번 열면 업무 시간 ${MINE_BREAK_COST}분 소모`;
     if (running() && !clock) {
       lastTick = performance.now();

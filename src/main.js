@@ -7,7 +7,7 @@ import { BOSS_LINES, MISSIONS, PASTE_LINES, SCENE_2006, TRAVEL_LINES, WRONG_RUN_
 import { DEPARTMENTS, ENDINGS, EPILOGUE } from "./office-content.js";
 import { CAST_NAMES, editedScene, officeScene } from "./office-scenes.js";
 import {
-  CLEANUP_MINUTES, CODE_DELEGATION, CODE_REVIEW_MINUTES, DEBUG_PASS_MOVE, PHASES, RELATION_NAMES, act, canDelegateCode, canReviewCode,
+  CLEANUP_MINUTES, CODE_DELEGATION, CODE_REVIEW_MINUTES, DEBUG_PASS_MOVE, PHASES, RELATION_NAMES, act, canDelegateCode, canPlayMines, canReviewCode,
   canSubmit, codingCost, currentMission, delegateCodeWork, failCodeSubmission, failPracticeRun, firstDayReportSummary, hasDirectAssignments,
   hasChainedWork, hasLanguageAssignment, hasOfficeClock, hasProblemBank, hasSaturdayShift, hasShortProject, hasWorkContent, isCoding, isFriday, isHalfDay, isTutorial, missionCount,
   markMobileFinish, missionNotice, needsAssignment, newRun, nextAssignment, officeTime, options, passWorkForDebug, projectDay, recordFor, recordPaste, requestCodeReview,
@@ -20,7 +20,7 @@ import { mountIntranet } from "./intranet-ui.js";
 
 import { newCompanionState } from "./comdori-commentary.js";
 import { mountOfficeCompanion } from "./comdori-companion.js";
-import { FIRST_RULESET, METRICS, RULESET, PROJECT_WORKDAYS, TOTAL_DAYS, formatDate, formatMetric, formatMinutes, internetRecordRows } from "./records-schema.js";
+import { FIRST_RULESET, METRICS, RULESET, PROJECT_WORKDAYS, TOTAL_DAYS, formatDate, formatMetric, formatMinutes, formatSeconds, internetRecordRows } from "./records-schema.js";
 import { SCRUM_REPORTS } from "./scrum.js";
 import { initRecords, openRecords, syncRecord } from "./records.js";
 import { dialogueLine, initDialogueSound, playDeadlineCue, playFootsteps, typeDialogue } from "./dialogue.js";
@@ -29,7 +29,7 @@ import { OPENING_WORK, PROJECT_GOAL } from "./project-work.js";
 import { LANGUAGES } from "./office-languages.js";
 import { mountOfficePresence } from "./office-presence.js";
 import { mountWorkTimer } from "./work-timer-ui.js";
-import { hasSurvival, SURVIVAL } from "./survival.js";
+import { hasSurvival, hasWorkFollowup, SURVIVAL } from "./survival.js";
 import { mountCodeHighlight } from "./code-highlight.js";
 
 const $ = (id) => document.getElementById(id);
@@ -250,6 +250,10 @@ const taskTimer = mountWorkTimer({
     renderCoding();
     renderWorkChallenge();
   },
+  onPhaseChange() {
+    if (state.ending) endRun();
+    else renderOffice(true);
+  },
   onTimeout() {
     hud();
     bossSay(officeCopy("timeout"));
@@ -287,11 +291,16 @@ const intranet = mountIntranet({
   spend(action, id) {
     if (busy) return false;
     taskTimer.flush();
+    const phase = state.phase;
     const result = useInternet(state, action, id);
     if (!result) return false;
     if (state.ending) {
       endRun();
       return false;
+    }
+    if (state.phase !== phase) {
+      queueMicrotask(() => renderOffice(true));
+      return result;
     }
     if (result.minutes) {
       hud();
@@ -612,6 +621,12 @@ function phaseStory() {
         }
         if (fullDay && phase === "morning") {
           if (isHalfDay(state)) return `${budget} 토요일 배정분을 마쳤다. 정오까지 남은 일정을 정리한다.`;
+          if (hasWorkFollowup(state)) return `오전 배정 ${state.workDoneToday}건 완료. 다음 배정이 열릴 때까지 가능한 행동을 고르세요.`;
+          if (hasSurvival(state) && isTutorial(state)) {
+            const remaining = state.remaining ? " 남은 오전 시간은 오후 시간에 더해지지 않습니다." : "";
+            const mines = canPlayMines(state) ? " 점심 전에 상단의 지뢰찾기를 열 수 있습니다." : "";
+            return `오전 배정 ${state.workDoneToday}건 완료. 오후 업무는 점심 뒤에 받을 수 있습니다.${remaining}${mines}`;
+          }
           return `${budget} 오전 배정분을 마쳤다. ${isTutorial(state) ? "점심을 먹고 오후 업무를 받을 수 있다." : "점심시간까지 남은 일정을 정리한다."}`;
         }
         if (fullDay && phase === "afternoon") {
@@ -629,7 +644,12 @@ function phaseStory() {
         if (state.solvedToday) return `${budget} 업무표에 남겨 두었다. 다음 근무일에 초안부터 이어간다.`;
         if (!state.task) {
           $("shift-title").textContent = mission.notice ?? mission.title;
-          return `${budget} 예상 ${missionNotice(state).estimate}. 김 과장 ‘신입, 이거 얼마나 걸려?’`;
+          const estimate = missionNotice(state).estimate;
+          if (isTutorial(state)) {
+            const speed = hasWorkFollowup(state) ? " 빠르게 제출하면 차감 시간이 줄고 속도 평판을 받습니다." : "";
+            return `${budget} 게임 속 예상 ${estimate}.${speed} 타이머가 끝나도 남은 업무 시간이 충분하면 제출할 수 있습니다.`;
+          }
+          return `${budget} 예상 ${estimate}. 김 과장 ‘신입, 이거 얼마나 걸려?’`;
         }
         return `${budget} 약속 시간을 넘겨도 제출할 수 있다. 남은 업무 시간을 확인하자.`;
       }
@@ -683,7 +703,8 @@ function firstDayLesson() {
   if (state.phase !== "morning") return null;
   if (state.solvedToday && (state.workDoneToday ?? 1) === 1) {
     if (state.moves.at(-1) === "code-delegate") return officeCopy("firstDelegated");
-    return officeCopy("firstPassed");
+    return officeCopy(hasWorkFollowup(state) && nextAssignment(state) ? "firstPassedOffer" :
+      hasSurvival(state) ? "firstPassedLunch" : "firstPassed");
   }
   if (state.hint && state.moves.at(-1) === "tutorialHelp") return officeCopy("firstHint");
   if (currentMission(state)?.id === MISSIONS[0].id && !state.solvedToday) {
@@ -792,26 +813,73 @@ function renderChoices() {
   const naming = isTutorial(state) && state.phase === "arrive" && !state.playerName;
   $("name-form").classList.toggle("hidden", !naming);
   $("player-name-submit").textContent = hasLanguageAssignment(state) ? "이름 알려주기" : "첫 업무 시작";
-  $("choices").classList.toggle("hidden", naming);
   const choices = options(state);
   const inline = submissionNextAction(choices);
-  $("choices").replaceChildren(...choices.filter(({ id }) => id !== inline?.id).map(({ id, label, detail, disabled }) => {
+  const offer = choices.some(({ id }) => id === "nextWork") ? missionNotice(state) : null;
+  const actions = choice => offer && ["nextWork", "next", "midday-report", "coffee"].includes(choice.id);
+  function actionButton({ id, label, detail, disabled, promiseTime }) {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "act-btn";
     if (id.startsWith("ticket-")) btn.classList.add("ticket-choice");
-    if (id === "nextWork") btn.classList.add("next-work-choice");
-    btn.textContent = label;
+    if (id.startsWith("promise-")) btn.classList.add("promise-choice");
+    if (id === "nextWork") btn.classList.add("next-work-choice", "work-offer-accept");
+    if (offer && id === "next") btn.classList.add("work-offer-advance");
+    if (id === "midday-report") btn.classList.add("midday-report-choice");
+    if (id === "coffee") btn.classList.add("coffee-break-choice");
+    const heading = document.createElement("span");
+    heading.className = "choice-label";
+    if (promiseTime && !promiseTime.inspection) heading.classList.add("promise-game-time");
+    heading.textContent = label;
+    btn.append(heading);
     btn.disabled = busy || disabled;
-    if (detail) {
+    if (promiseTime || detail && id !== "nextWork") {
       const description = document.createElement("span");
       description.className = "cost";
-      description.textContent = detail;
+      if (promiseTime) {
+        const parts = [
+          ["promise-real-time", promiseTime.timer],
+          ["promise-inspection", promiseTime.inspection],
+          ["promise-game-time", promiseTime.inspection && promiseTime.schedule],
+          ["", promiseTime.effect],
+        ];
+        for (const [className, text] of parts) {
+          if (!text) continue;
+          if (description.childNodes.length) description.append(" · ");
+          const part = document.createElement("span");
+          part.className = className;
+          part.textContent = text;
+          description.append(part);
+        }
+      } else description.textContent = detail;
       btn.append(description);
     }
     btn.addEventListener("click", () => takeOfficeAction(id));
     return btn;
-  }));
+  }
+  const list = $("choices");
+  list.dataset.phase = state.phase;
+  list.classList.toggle("hidden", naming);
+  list.classList.toggle("promise-choices", choices.some(({ id }) => id.startsWith("promise-")));
+  list.replaceChildren(...choices.filter(choice => choice.id !== inline?.id && !actions(choice)).map(actionButton));
+  const offerPanel = $("work-offer");
+  offerPanel.dataset.phase = state.phase;
+  offerPanel.classList.toggle("hidden", !offer);
+  if (offer) {
+    $("work-offer-title").textContent = offer.title;
+    $("work-offer-estimate").textContent = `예상 ${offer.estimate}`;
+    $("work-offer-remaining").textContent = `남은 근무 시간 ${formatMinutes(state.remaining)}`;
+  }
+  $("work-offer-actions").replaceChildren(...choices.filter(actions).map(actionButton));
+  const result = state.workResult;
+  const showResult = !!result && (isCoding(state.phase) || state.phase === "lunch");
+  $("work-result").classList.toggle("hidden", !showResult);
+  if (showResult) {
+    $("work-result-elapsed").textContent = result.elapsed == null ? "—" : formatSeconds(result.elapsed);
+    $("work-result-bonus").textContent = `+${result.speedBonus}`;
+    $("work-result-spent").textContent = formatMinutes(result.spent);
+    $("work-result-remaining").textContent = formatMinutes(state.remaining);
+  }
 }
 
 function renderCodingSupport(mission) {
@@ -873,6 +941,7 @@ function renderCoding() {
   $("btn-submit").disabled = busy || needsPieces || !canSubmit(state);
   $("code-debug-pass").disabled = busy || !canSubmit(state);
   const missing = cost - state.remaining;
+  const firstTask = hasSurvival(state) && isTutorial(state) && state.activeWork === OPENING_WORK;
   const next = submissionNextAction(options(state));
   const followup = next?.id === "next" && isTutorial(state) && state.phase === "afternoon" ? next.detail
     : isHalfDay(state) ? (hasSurvival(state) ? "정오 퇴근 준비에서 추가 근무를 고를 수 있어요." : "정오에 퇴근한 뒤 월요일에 이어서 할 수 있어요.")
@@ -881,10 +950,11 @@ function renderCoding() {
     : next?.id === "prepare"
     ? state.phase === "morning" ? "지금 조사한 만큼 오후에 필요한 시간이 줄어요." : "지금 조사해 두면 야근에서 이어서 할 수 있어요."
     : { morning: "점심을 넘기고 오후 업무 시간에 다시 제출할 수 있어요.", afternoon: "보고를 마친 뒤 야근을 선택하면 오늘 업무를 이어서 할 수 있어요.", overtime: "오늘 업무가 끝나면 다음 출근 때 다시 도전할 수 있어요." }[state.phase];
-  $("submit-help").classList.toggle("hidden", !busy && missing <= 0);
+  $("submit-help").classList.toggle("hidden", !busy && missing <= 0 && !firstTask);
   $("submit-status").textContent = busy
     ? `${LANGUAGES[state.language ?? "python"].name} 실행 중이에요. 결과가 나올 때까지 기다려 주세요.`
-    : missing > 0 ? `업무 시간이 부족해요. 남은 시간 ${formatMinutes(state.remaining)} · 제출에 ${formatMinutes(cost)} 필요 · ${formatMinutes(missing)} 부족. ${followup}` : "";
+    : missing > 0 ? `업무 시간이 부족해요. 남은 시간 ${formatMinutes(state.remaining)} · 제출에 ${formatMinutes(cost)} 필요 · ${formatMinutes(missing)} 부족. ${followup}`
+    : firstTask ? `타이머 절반 뒤 기본 제출 시간 증가 · 약속 초과 시 ${formatMinutes(SURVIVAL.timer.timeoutMinutes)} 추가. 남은 업무 시간이 충분하면 초과 후에도 제출할 수 있어요.` : "";
   const nextButton = $("submit-next");
   nextButton.classList.toggle("hidden", !next || busy);
   nextButton.textContent = next?.id === "prepare" ? `사전 조사 · ${formatMinutes(Math.min(state.cost, state.remaining))}` : next?.label ?? "";
@@ -932,6 +1002,7 @@ function submitChallenge(answer) {
     $("challenge-feedback").textContent = "먼저 업무 화면에서 답을 완성해 주세요.";
     return;
   }
+  const phase = state.phase;
   const result = submitSpecialWork(state, answer);
   if (!result) {
     if (!canSubmit(state)) $("challenge-feedback").textContent = "업무 시간이 부족해요. 다음 근무 시간에 이어서 할 수 있어요.";
@@ -939,6 +1010,7 @@ function submitChallenge(answer) {
   }
   if (result.passed) workDraft = null;
   if (state.ending) return endRun();
+  if (state.phase !== phase) return renderOffice(true);
   if (result.passed) {
     renderOffice(true);
     if (!isTutorial(state)) bossSay(officeCopy("puzzlePassed"));
@@ -1146,7 +1218,7 @@ function runCode(language, code, check, verify) {
 
 async function handleCode(submit) {
   taskTimer.flush();
-  if (busy || !taskIsOpen(state) || (submit && !canSubmit(state))) return;
+  if (busy || !isCoding(state.phase) || !taskIsOpen(state) || (submit && !canSubmit(state))) return;
   presence.work();
   busy = true;
   taskTimer.sync();
@@ -1165,10 +1237,12 @@ async function handleCode(submit) {
   taskTimer.sync();
   const wrongRun = !submit && result.ok && result.passed === false;
   const failed = !result.unavailable && (!result.ok || result.passed === false);
+  const phase = state.phase;
   const retryMinutes = failed ? (submit ? failCodeSubmission(state) : failPracticeRun(state)) : false;
   $("office-title").disabled = false;
   $("office-guide-open").disabled = false;
   if (state.ending) return endRun();
+  if (state.phase !== phase) return renderOffice(true);
   if (result.unavailable) output(`${label} 실행기를 불러오지 못했습니다. 연결을 확인한 뒤 다시 실행하세요.`, "error");
   else if (result.timeout) output("실행 제한 시간에 도달했어요. 반복문의 종료 조건을 확인하세요.", "error");
   else if (!result.ok) output(result.error || "실행 오류가 발생했습니다.", "error");

@@ -3,7 +3,7 @@ import { formatMinutes, formatSeconds } from "./records-schema.js";
 import { daysUntilDelivery, hasSurvival, SURVIVAL } from "./survival.js";
 import { playDeadlineCue } from "./dialogue.js";
 
-export function mountWorkTimer({ getState, isActive, isPaused, researching, save, onDefer, onBurst, onTimeout, onBudgetChange }) {
+export function mountWorkTimer({ getState, isActive, isPaused, researching, save, onDefer, onBurst, onTimeout, onBudgetChange, onPhaseChange }) {
   const $ = id => document.getElementById(id);
   const screen = $("screen-office");
   const clock = $("task-clock");
@@ -72,8 +72,14 @@ export function mountWorkTimer({ getState, isActive, isPaused, researching, save
       carry %= 1000;
       task.subsecond = carry;
       const previousTimeouts = s.stats.timeouts;
+      const previousPhase = s.phase;
       if (seconds && recordTaskTime(s, seconds, researching())) {
         save();
+        if (s.phase !== previousPhase) {
+          ticking = false;
+          onPhaseChange();
+          return;
+        }
         const button = $(currentMission(s).type === "code" ? "btn-submit" : "challenge-submit");
         if (!paused) {
           button.textContent = `업무 제출 · ${formatMinutes(codingCost(s))}`;

@@ -1,6 +1,10 @@
 import { MODE_TIMER_MULTIPLIER, playMode } from "./play-mode.js";
 
 export const SURVIVAL_RULESET = 12;
+export const WORK_FOLLOWUP_RULESET = 14;
+export const hasWorkFollowup = state => state.ruleset >= WORK_FOLLOWUP_RULESET;
+const MAX_SPEED_BONUS = 6;
+const SPEED_DISCOUNT_DIVISOR = 5 * MAX_SPEED_BONUS;
 
 export const SURVIVAL = {
   calendarDays: 14, workdays: 12, deadline: 13, deliveryShift: 12,
@@ -37,19 +41,28 @@ export function timePromises(state, mission) {
   ];
 }
 
-export function beginTask(state, mission, promise) {
+export function taskLimitSeconds(state, mission, promise) {
   const config = SURVIVAL.timer;
   const [min, max] = config.bounds[mission.difficulty] ?? config.bounds.default;
   const limit = Math.max(min, Math.min(max, promise.minutes * config.secondsPerMinute));
+  return Math.round(limit * MODE_TIMER_MULTIPLIER[playMode(state)] * (state.relaxed ? config.relaxedMultiplier : 1));
+}
+
+export function beginTask(state, mission, promise) {
   state.task = {
     id: mission.id, elapsed: 0, settled: 0, overhead: 0,
-    limit: Math.round(limit * MODE_TIMER_MULTIPLIER[playMode(state)] * (state.relaxed ? config.relaxedMultiplier : 1)),
+    limit: taskLimitSeconds(state, mission, promise),
     burstBonus: 0,
   };
 }
 
 export function taskOverdue(task) {
   return task.elapsed > task.limit + task.burstBonus;
+}
+
+export function taskSpeedBonus(task) {
+  const limit = task.limit + task.burstBonus;
+  return task.missed ? 0 : Math.floor(MAX_SPEED_BONUS * Math.max(0, limit - task.elapsed) / limit);
 }
 
 export function taskCost(state, mission) {
@@ -64,10 +77,12 @@ export function taskCost(state, mission) {
   const already = task?.overhead ?? 0;
   const actual = Math.ceil(pending / SURVIVAL.timer.secondsPerMinute);
   const base = Math.max(floor, actual - already) + extra;
-  if (!active) return base + stress;
-  const focused = Math.min(state.burst.remaining, Math.ceil(base / factor));
+  const focused = Math.min(state.burst?.remaining ?? 0, Math.ceil(base / factor));
   const tail = Math.max(0, base - focused * factor);
-  return focused + tail + (tail ? stressPenalty(state.stress) : 0);
+  const cost = active ? focused + tail + (tail ? stress : 0) : base + stress;
+  if (!hasWorkFollowup(state)) return cost;
+  const speed = task ? taskSpeedBonus(task) : MAX_SPEED_BONUS;
+  return cost - Math.floor(cost * speed / SPEED_DISCOUNT_DIVISOR);
 }
 
 export const SHIFT_STORIES = {

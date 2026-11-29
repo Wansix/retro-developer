@@ -7,10 +7,11 @@ import { missionTopics, documentMatchesTopics } from "../src/intranet-search.js"
 import { CODE_PROBLEMS } from "../src/code-problems.js";
 import { FUNDAMENTAL_DAYS } from "../src/code-fundamentals.js";
 import { makeWork } from "../src/work-missions.js";
+import { MODE_RULESET } from "../src/play-mode.js";
 
 const languageIds = Object.keys(LANGUAGES);
 const begin = (seed = 417) => {
-  const run = newRun(seed);
+  const run = newRun(seed, undefined, MODE_RULESET);
   for (const move of ["stack-none", "arrive", "promise-standard"]) assert.ok(act(run, move));
   return run;
 };

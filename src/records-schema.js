@@ -1,4 +1,5 @@
-import { MODE_RULESET, PLAY_MODES } from "./play-mode.js";
+import { PLAY_MODES } from "./play-mode.js";
+import { WORK_FOLLOWUP_RULESET } from "./survival.js";
 
 export const TOTAL_DAYS = 30;
 export const FIRST_RULESET = 1;
@@ -13,7 +14,7 @@ export const FUNDAMENTALS_RULESET = 9;
 export const OFFICE_CLOCK_RULESET = 10;
 export const SATURDAY_SHIFT_RULESET = 11;
 export const PROJECT_WORKDAYS = 10;
-export const RULESET = MODE_RULESET;
+export const RULESET = WORK_FOLLOWUP_RULESET;
 
 export const calendarDayForWorkday = (day, daysPerWeek = 5) => day + (7 - daysPerWeek) * Math.floor((day - 1) / daysPerWeek);
 export const workdayForCalendarDay = (day, daysPerWeek = 5) => day - (7 - daysPerWeek) * Math.floor((day - 1) / 7);

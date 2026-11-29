@@ -7,6 +7,10 @@ import { SATURDAY_SHIFT_RULESET, formatDate, LANGUAGE_ASSIGNMENT_RULESET, OFFICE
 import { DEPLOYMENT_WORK, PROJECT_GOAL, nextProjectWork, projectReady } from "../src/project-work.js";
 import { stressPenalty, SURVIVAL } from "../src/survival.js";
 import { LANGUAGES, assignedLanguage } from "../src/office-languages.js";
+import { MODE_RULESET } from "../src/play-mode.js";
+import { normalizeCheckpoint } from "../src/run-checkpoint.js";
+
+const classicRun = seed => newRun(seed, undefined, MODE_RULESET);
 
 function sudokuSolutions(work) {
   const result = [];
@@ -394,8 +398,39 @@ test("the first shift uses the full schedule and only unlocks the afternoon assi
   assert.equal(run.scrum.yesterday.workCount, 4);
 });
 
+test("first-day promise cards show the same real countdown that starts after a choice", () => {
+  for (const mode of ["assembly", "real_coding"]) {
+    for (const relaxed of [false, true]) {
+      const run = newRun(3, undefined, undefined, mode);
+      if (relaxed) assert.ok(enableRelaxed(run));
+      step(run, "stack-none", "arrive");
+      const limits = relaxed ? ["01:20", "02:00", "03:00", "02:20"] : ["00:40", "01:00", "01:30", "01:10"];
+      for (const [index, { id, label, detail }] of options(run).entries()) {
+        const [minutes, seconds] = limits[index].split(":").map(Number);
+        assert.ok((label + detail).includes("게임 속"));
+        assert.ok(detail.includes(`실제 타이머 ${limits[index]}`));
+        const accepted = structuredClone(run);
+        step(accepted, id);
+        assert.equal(accepted.task.limit, minutes * 60 + seconds);
+        if (id === "promise-inspect") {
+          assert.match(detail, /사전 조사 10분 사용 · 게임 속 약속 35분 즉시 확정/);
+          assert.equal(accepted.remaining, run.remaining - 10);
+        }
+        if (id === "promise-short" && !relaxed) {
+          assert.equal(codingCost(accepted), 12);
+          assert.ok(recordTaskTime(accepted, 21));
+          assert.equal(codingCost(accepted), 22);
+          assert.ok(recordTaskTime(accepted, 20));
+          assert.equal(codingCost(accepted), 33);
+          assert.ok(canSubmit(accepted));
+        }
+      }
+    }
+  }
+});
+
 test("first-day report shows the skipped time and actual assignment status before the leave choice", () => {
-  const run = newRun(3);
+  const run = classicRun(3);
   step(run, "stack-none", "arrive", "promise-standard");
   assert.ok(submitSolution(run));
   step(run, "next", "rest");
@@ -425,6 +460,97 @@ test("first-day report shows the skipped time and actual assignment status befor
   assert.match(run.effects[0], /완료 2건 · 남은 업무 없음/);
   step(run, "leave");
   assert.equal(run.shift, 2);
+});
+
+test("active elapsed time grades the same promise once, including relaxed and resumed attempts", () => {
+  function start(relaxed = false) {
+    const run = newRun(3);
+    if (relaxed) assert.ok(enableRelaxed(run));
+    step(run, "stack-none", "arrive", "promise-standard");
+    return run;
+  }
+
+  const results = [];
+  for (const elapsed of [5, 40, 61]) {
+    const run = start();
+    assert.ok(recordTaskTime(run, elapsed));
+    const before = run.score;
+    assert.ok(submitSolution(run));
+    assert.deepEqual(run.workResult, normalizeCheckpoint({ state: run }).state.workResult);
+    const completed = structuredClone(run);
+    assert.equal(submitSolution(run), false);
+    assert.deepEqual(run, completed);
+    results.push([run.workResult.elapsed, run.workResult.speedBonus, run.workResult.spent, run.score - before]);
+  }
+  assert.deepEqual(results, [[5, 5, 13, 19], [40, 2, 22, 16], [61, 0, 41, 14]]);
+
+  const relaxed = start(true);
+  assert.ok(recordTaskTime(relaxed, 10));
+  assert.ok(submitSolution(relaxed));
+  assert.equal(relaxed.workResult.speedBonus, 5);
+
+  const retry = start();
+  assert.ok(recordTaskTime(retry, 10));
+  assert.ok(failCodeSubmission(retry));
+  const saved = normalizeCheckpoint({ state: retry });
+  assert.ok(saved);
+  assert.equal(saved.state.task.elapsed, 10);
+  assert.ok(recordTaskTime(saved.state, 10));
+  assert.ok(submitSolution(saved.state));
+  assert.equal(saved.state.workResult.elapsed, 20);
+  assert.equal(saved.state.workResult.speedBonus, 4);
+});
+
+test("completion choices spend time, noon carries the active job and draft, and later offers persist into overtime", () => {
+  const run = newRun(3);
+  step(run, "stack-none", "arrive", "promise-standard");
+  assert.ok(submitSolution(run));
+  assert.equal(act(run, "next"), false);
+  assert.deepEqual(options(run).map(({ id }) => id), ["nextWork", "midday-report", "coffee"]);
+  const proposed = nextProjectWork(run);
+  assert.equal(proposed, nextProjectWork(normalizeCheckpoint({ state: run }).state));
+  const time = run.remaining;
+  step(run, "midday-report");
+  assert.equal(run.remaining, time - 15);
+  assert.equal(act(run, "midday-report"), false);
+  step(run, "coffee");
+  assert.equal(run.remaining, time - 30);
+  assert.equal(act(run, "coffee"), false);
+  step(run, "nextWork", "promise-standard");
+  assert.equal(act(run, "nextWork"), false);
+  assert.ok(recordTaskTime(run, 220));
+  assert.equal(run.phase, "lunch");
+  assert.equal(officeTime(run), "12:00");
+  assert.equal(run.remaining, 0);
+  assert.equal(run.activeWork, proposed);
+  const workDraft = { id: currentMission(run).id, answer: 1 };
+  const checkpoint = normalizeCheckpoint({ state: run, workDraft });
+  assert.deepEqual(checkpoint.workDraft, workDraft);
+  assert.equal(checkpoint.state.task.elapsed, 220);
+  step(run, "rest");
+  assert.equal(run.phase, "afternoon");
+  assert.equal(run.remaining, 255);
+  assert.equal(run.task.elapsed, 220);
+  assert.equal(submitSpecialWork(run, 1).passed, true);
+  assert.equal(run.finishedWork.filter(id => id === proposed).length, 1);
+  step(run, "next", "reportBrief", "leave", "arrive", "scrumQuick", "promise-standard");
+  assert.ok(recordTaskTime(run, 280));
+  assert.equal(run.phase, "lunch");
+  step(run, "rest", "document");
+  assert.ok(submitSolution(run));
+  const later = nextProjectWork(run);
+  assert.ok(later);
+  assert.ok(options(run).some(({ id }) => id === "nextWork"));
+  step(run, "next", "reportBrief", "stay");
+  assert.equal(run.phase, "overtime");
+  assert.equal(nextProjectWork(run), later);
+  step(run, "nextWork", "promise-standard");
+  assert.ok(submitSolution(run));
+  assert.equal(run.finishedWork.filter(id => id === later).length, 1);
+  assert.ok(!options(run).some(({ id }) => id === "nextWork"));
+  step(run, "next");
+  assert.equal(run.shift, 3);
+  assert.deepEqual(normalizeCheckpoint({ state: run }).state.finishedWork, run.finishedWork);
 });
 
 test("unsubmitted work carries over the lunch break and Friday reserves enough time for the project meeting", () => {
@@ -479,7 +605,7 @@ function survivalAdvance(run, until, style = "no-overtime") {
       continue;
     }
     const available = options(run).filter(item => !item.disabled);
-    assert.ok(available.length > 0 && available.length <= 4);
+    assert.ok(available.length > 0 || canSubmit(run));
     const has = id => available.some(item => item.id === id);
     if (canSubmit(run)) {
       if (style === "overtime" && run.shift === 6 && run.phase === "morning") {
@@ -490,6 +616,7 @@ function survivalAdvance(run, until, style = "no-overtime") {
       const elapsed = style === "paced" ? .82 : .36;
       if (!run.task.elapsed) assert.ok(recordTaskTime(run, Math.round(run.task.limit * elapsed)));
       if (!canSubmit(run)) {
+        if (run.phase === "lunch") continue;
         step(run, "next");
         continue;
       }
@@ -510,11 +637,20 @@ function survivalAdvance(run, until, style = "no-overtime") {
   return weekend;
 }
 
+test("the updated work loop reaches final Saturday delivery and replays", () => {
+  const run = newRun(417);
+  assert.equal(survivalAdvance(run, state => state.ending), true);
+  assert.equal(run.completedDay, 13);
+  assert.equal(run.progress, 16);
+  assert.equal(new Set(run.finishedWork).size, 16);
+  assert.deepEqual(replayRun(run), recordFor(run));
+});
+
 test("two-week strategies finish the same Saturday with distinct health, meetings, and overtime", () => {
   const endings = {};
   for (const style of ["no-overtime", "overtime", "relationship", "paced"]) {
     for (const seed of [15, 417, 1138, 72531]) {
-      const run = newRun(seed);
+      const run = classicRun(seed);
       assert.equal(run.deadline, 13);
       assert.equal(projectDay(run, run.deadline), 12);
       assert.equal(nextProjectWork({ ...run, progress: 15, shift: 11 }), null);
@@ -539,7 +675,7 @@ test("two-week strategies finish the same Saturday with distinct health, meeting
     }
   }
   assert.ok(Object.values(endings).every(id => id !== "hospital" && id !== "deadline"));
-  const reckless = newRun(417);
+  const reckless = classicRun(417);
   survivalAdvance(reckless, state => state.ending, "reckless");
   assert.ok(reckless.stats.fastJobs >= 10);
   assert.ok(reckless.scope > 0);
@@ -547,7 +683,7 @@ test("two-week strategies finish the same Saturday with distinct health, meeting
 });
 
 test("the timer accounts for elapsed time once, restores from JSON, and permits late delivery and deferral", () => {
-  const run = newRun(417);
+  const run = classicRun(417);
   step(run, "stack-none", "arrive");
   assert.equal(canSubmit(run), false);
   step(run, "promise-standard");
@@ -581,7 +717,7 @@ test("the timer accounts for elapsed time once, restores from JSON, and permits 
   assert.equal(currentMission(run).id, currentMission(newRun(417)).id);
   assert.ok(run.solvedToday);
 
-  const relaxed = newRun(417);
+  const relaxed = classicRun(417);
   assert.ok(enableRelaxed(relaxed));
   assert.equal(enableRelaxed(relaxed), false);
   step(relaxed, "stack-none", "arrive", "promise-standard");
@@ -592,7 +728,7 @@ test("the timer accounts for elapsed time once, restores from JSON, and permits 
 
 test("Sunday recovery, stress thresholds and low reputation are independent of the delivery gate", () => {
   assert.deepEqual([0, 59, 60, 74, 75, 89, 90, 100].map(stressPenalty), [0, 0, 5, 5, 10, 10, 20, 20]);
-  const run = newRun(417);
+  const run = classicRun(417);
   survivalAdvance(run, state => state.phase === "sunday");
   run.hp = 42;
   run.stress = 80;
@@ -611,7 +747,7 @@ test("Sunday recovery, stress thresholds and low reputation are independent of t
 });
 
 test("burst is one use, spans two game hours, and settles once including a successful delivery at zero HP", () => {
-  const run = newRun(417);
+  const run = classicRun(417);
   assert.equal(useBurst(run), false);
   survivalAdvance(run, state => state.shift === 11 && state.phase === "morning" && !!state.task);
   const baseLimit = run.task.limit;
@@ -634,7 +770,7 @@ test("burst is one use, spans two game hours, and settles once including a succe
   survivalAdvance(run, state => state.ending);
   assert.deepEqual(replayRun(run), recordFor(run));
 
-  const last = newRun(417);
+  const last = classicRun(417);
   survivalAdvance(last, state => state.shift === 12 && canSubmit(state));
   assert.ok(useBurst(last));
   const finalMission = currentMission(last);
@@ -648,7 +784,7 @@ test("burst is one use, spans two game hours, and settles once including a succe
 });
 
 test("decisions carried from first week create handoff costs and a documented customer extension", () => {
-  const run = newRun(417);
+  const run = classicRun(417);
   survivalAdvance(run, state => state.shift === 4 && state.phase === "negotiate");
   step(run, "accept");
   assert.equal(run.memory.planningAccepted, 1);
