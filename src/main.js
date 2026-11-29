@@ -886,6 +886,7 @@ function renderChoices() {
   const breakdown = $("work-result-cost");
   breakdown.classList.toggle("hidden", !showResult || result?.base == null);
   if (showResult) {
+    $("work-result-summary").textContent = `속도 평판 +${result.speedBonus} · ${formatMinutes(result.spent)} 차감 · ${formatMinutes(result.remaining ?? state.remaining)} 남음`;
     $("work-result-elapsed").textContent = result.elapsed == null ? "—" : formatSeconds(result.elapsed);
     $("work-result-bonus").textContent = `+${result.speedBonus}`;
     $("work-result-spent").textContent = formatMinutes(result.spent);

@@ -1738,3 +1738,35 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
   #work-panel #work-challenge:not(.hidden) #challenge-board { overflow: visible; }
   #work-panel:has(#work-challenge:not(.hidden)) #choices { max-height: none; overflow: visible; }
 }
+
+/* 코드와 짧은 문제는 내용에 맞추고, 작은 화면은 작업 영역에서 이어 읽는다. */
+#editor, .editor-highlight { font-size: 1rem; line-height: 1.5; }
+.assembly-fixed, .assembly-piece { font-size: 1rem; line-height: 1.45; }
+.assembly-fixed, .assembly-piece { white-space: pre; overflow-wrap: normal; overflow-x: auto; max-width: 100%; }
+.assembly-piece { min-width: 0; }
+.assembly-key { min-height: 44px; }
+.promise-real-time { font-weight: 700; }
+#work-result-summary { margin: .25rem 0; font-weight: 700; line-height: 1.4; }
+.work-result-details summary { cursor: pointer; color: #d8e7c7; min-height: 44px; display: flex; align-items: center; }
+.work-result-details summary::before { content: '▸'; margin-inline-end: .35rem; }
+.work-result-details[open] summary::before { content: '▾'; }
+@media (min-width: 741px) {
+  #coding-panel:not(.internet-open) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  #coding-panel:not(.internet-open) #mission-panel { max-height: 35vh; }
+  #work-challenge { flex: 0 1 auto; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; }
+  #work-challenge header, #challenge-board, .challenge-footer { grid-column: 1; grid-row: auto; }
+  #challenge-board { max-height: 40vh; }
+}
+@media (max-width: 740px) {
+  #work-panel:has(#coding-panel:not(.hidden)) { overflow-y: auto; overscroll-behavior: contain; }
+  #work-panel:has(#coding-panel:not(.hidden)) > * { flex-shrink: 0; }
+  #coding-panel:not(.hidden) { flex: 0 0 auto; grid-template-rows: auto auto; }
+  #mission-panel { max-height: 35vh; }
+  .coding-terminal > #code-assembly { flex: 0 0 auto; overflow: visible; }
+  .coding-terminal .editor-shell { flex: 0 0 12rem; }
+  #work-challenge { flex: 0 1 auto; grid-template-rows: auto auto auto; }
+  #challenge-board { max-height: 35vh; }
+}
+@media (max-width: 480px) and (max-height: 700px) {
+  #work-panel #work-challenge:not(.hidden) #challenge-board { max-height: none; }
+}
