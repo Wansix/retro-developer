@@ -306,16 +306,22 @@
               </div>
             </section>
             <div class="actions">
-              <button id="btn-run" class="btn">실행</button>
-              <button id="btn-submit" class="btn primary" aria-describedby="submit-status">업무 제출</button>
+              <button id="btn-run" class="btn">코드 실행</button>
+              <button id="btn-submit" class="btn primary" aria-describedby="submit-status">업무 제출<span id="code-submit-cost"></span></button>
               <button id="code-debug-pass" class="btn debug-pass hidden" type="button">디버그 성공</button>
+            </div>
+            <div id="code-output-panel" class="hidden">
+              <div class="editor-head">실행 결과</div>
+              <pre id="output" role="status" tabindex="0"></pre>
             </div>
             <div id="submit-help" class="submit-help hidden">
               <p id="submit-status" role="status"></p>
               <button id="submit-next" class="btn hidden" type="button"></button>
             </div>
-            <div class="editor-head"><span>실행 결과</span></div>
-            <pre id="output" role="status" tabindex="0"></pre>
+            <details id="submit-time-guide" class="hidden">
+              <summary>제출에 드는 시간은 어떻게 정해지나요?</summary>
+              <p>빨리 끝내면 근무 시간을 아껴요. 제한 시간의 절반이 지나면 제출에 더 오래 걸려요. 제한 시간을 넘기면 근무 시간 10분이 더 들어요. 남은 근무 시간이 충분하면 계속 제출할 수 있어요.</p>
+            </details>
           </div>
           <p id="internet-open-status" role="status"></p>
           <section id="desk-internet" class="hidden" aria-labelledby="internet-title">

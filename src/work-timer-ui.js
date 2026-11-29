@@ -82,7 +82,9 @@ export function mountWorkTimer({ getState, isActive, isPaused, researching, save
         }
         const button = $(currentMission(s).type === "code" ? "btn-submit" : "challenge-submit");
         if (!paused) {
-          button.textContent = `업무 제출 · ${formatMinutes(codingCost(s))}`;
+          const cost = formatMinutes(codingCost(s));
+          if (button.id === "btn-submit") $("code-submit-cost").textContent = `근무 시간 ${cost} 사용`;
+          else button.textContent = `업무 제출 · ${cost}`;
           const canAfford = canSubmit(s);
           if (pausesForNoon(s)) ticking = false;
           if (affordable !== undefined && canAfford !== affordable) onBudgetChange();

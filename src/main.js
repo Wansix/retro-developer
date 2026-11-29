@@ -976,11 +976,12 @@ function renderCoding() {
     }
     $("paste-warning").textContent = "";
     $("internet-open-status").textContent = "";
-    output("실행 버튼을 눌러 결과를 확인하세요.");
+    $("code-output-panel").classList.add("hidden");
+    $("submit-time-guide").open = false;
   }
   renderCodingSupport(mission);
   const cost = codingCost(state);
-  $("btn-submit").textContent = `업무 제출 · ${formatMinutes(cost)}`;
+  $("code-submit-cost").textContent = `근무 시간 ${formatMinutes(cost)} 사용`;
   const needsPieces = assembling && !assembly.order().length;
   $("btn-submit").disabled = busy || needsPieces || !canSubmit(state);
   $("code-debug-pass").disabled = busy || !canSubmit(state);
@@ -995,11 +996,12 @@ function renderCoding() {
     : next?.id === "prepare"
     ? state.phase === "morning" ? "지금 조사한 만큼 오후에 필요한 시간이 줄어요." : "지금 조사해 두면 야근에서 이어서 할 수 있어요."
     : { morning: "점심을 넘기고 오후 업무 시간에 다시 제출할 수 있어요.", afternoon: "보고를 마친 뒤 야근을 선택하면 오늘 업무를 이어서 할 수 있어요.", overtime: "오늘 업무가 끝나면 다음 출근 때 다시 도전할 수 있어요." }[state.phase];
+  $("submit-time-guide").classList.toggle("hidden", !firstTask);
   $("submit-help").classList.toggle("hidden", !busy && missing <= 0 && !firstTask);
   $("submit-status").textContent = busy
     ? `${LANGUAGES[state.language ?? "python"].name} 실행 중이에요. 결과가 나올 때까지 기다려 주세요.`
     : missing > 0 ? `업무 시간이 부족해요. 남은 시간 ${formatMinutes(state.remaining)} · 제출에 ${formatMinutes(cost)} 필요 · ${formatMinutes(missing)} 부족. ${followup}`
-    : firstTask ? `타이머 절반 뒤 기본 제출 시간 증가 · 시간 초과 시 ${formatMinutes(SURVIVAL.timer.timeoutMinutes)} 추가. 남은 업무 시간이 충분하면 초과 후에도 제출할 수 있어요.` : "";
+    : firstTask ? "코드 실행으로 출력을 확인하세요. Hello, World!가 나오면 업무를 제출하세요." : "";
   const nextButton = $("submit-next");
   nextButton.classList.toggle("hidden", !next || busy);
   nextButton.textContent = next?.id === "prepare" ? `사전 조사 · ${formatMinutes(Math.min(state.cost, state.remaining))}` : next?.label ?? "";
@@ -1194,6 +1196,7 @@ function enterOffice(resume = false, fallbackRun, transferred) {
 }
 
 function output(text, kind = "") {
+  $("code-output-panel").classList.remove("hidden");
   $("output").textContent = text.length > 4000 ? text.slice(0, 4000) + "\n… (출력 잘림)" : text;
   $("output").className = kind;
 }
