@@ -542,9 +542,9 @@ function hud() {
   $("bar-hp").style.width = `${state.hp}%`;
   const progress = Math.min(state.progress, missionCount(state));
   const learning = isTutorial(state);
-  const leaving = state.phase === "leave" || state.phase === "overtime";
+  const beforeFirstWork = learning && ["arrive", "scrum", "assign"].includes(state.phase);
   $("hud-dday").parentElement.classList.toggle("hidden", learning);
-  $("hud-hp").parentElement.classList.toggle("hidden", learning && !leaving);
+  $("hud-hp").parentElement.classList.toggle("hidden", beforeFirstWork);
   $("hud-progress").parentElement.classList.toggle("hidden", learning && !progress);
   $("hud-score").parentElement.classList.toggle("hidden", learning && !progress);
   $("hud-scope").parentElement.classList.toggle("hidden", learning && !state.scope);
@@ -555,7 +555,7 @@ function hud() {
   $("hud-scope").textContent = `${state.scope}건`;
   $("hud-time-item").classList.toggle("hidden", !isCoding(state.phase));
   $("hud-time").textContent = formatMinutes(state.remaining);
-  $("hud-stress-item").classList.toggle("hidden", !hasWorkContent(state) || (learning && state.phase !== "overtime" && state.stress < 75));
+  $("hud-stress-item").classList.toggle("hidden", !hasWorkContent(state) || beforeFirstWork);
   $("hud-stress").textContent = state.stress ?? "";
   $("mines-launch").classList.toggle("hidden", !hasWorkContent(state) || !isCoding(state.phase) || (learning && !progress));
   $("scrum-trust").classList.toggle("hidden", !state.scrum || learning);
