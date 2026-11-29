@@ -58,7 +58,7 @@ export const DIALOGUE_CATALOGUE = [
   ...MISSIONS.map(mission => entry("mission." + mission.id, "office", `업무 배정 · ${mission.title}`, "boss", mission.boss)),
   ...Object.entries(BOSS_LINES).map(([id, text]) => entry("boss." + id, "reaction", BOSS_EVENTS[id], "boss", text,
     id === "leave" ? "" : "상황에 따라 생성 대사가 먼저 쓰일 수 있습니다. 여기는 기본 대사입니다.")),
-  entry("boss.clock", "reaction", "사무실 시계 · 이름 입력 이후 반복 클릭", "boss", CLOCK_REPLIES, "클릭할 때마다 순서대로 나옵니다."),
+  entry("boss.clock", "reaction", "사무실 시계 · 일반 업무 중 반복 클릭", "boss", CLOCK_REPLIES, "클릭할 때마다 순서대로 나옵니다."),
   entry("boss.wrongRun", "reaction", "코드를 실행했지만 기대 결과와 다름", "boss", WRONG_RUN_LINES, "실패할 때마다 순서대로 나옵니다."),
   ...PASTE_LINES.map((line, i) => entry("paste." + i, "reaction", `복붙 시도 ${i + 1}회${i === 2 ? " 이상" : ""}`, "boss", line)),
   ...MINE_REPLIES.flatMap((lines, i) => scene("mines." + i, "reaction", `지뢰찾기 발각 ${i + 1}회${i === 2 ? " 이상" : ""}`, lines)),

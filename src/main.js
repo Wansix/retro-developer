@@ -487,6 +487,8 @@ function hideClockTime() {
   const readout = $("office-clock-time");
   readout.removeAttribute("datetime");
   readout.textContent = "";
+  $("compdori-clock-tip").classList.add("hidden");
+  $("compdori-clock-tip").textContent = "";
 }
 
 function updateClockReadout() {
@@ -1517,11 +1519,32 @@ function clockLine() {
   return lines[clockChecks++ % lines.length];
 }
 
+function clockReaction(firstUse) {
+  if (!isTutorial(state)) return clockLine();
+  if (state.phase === "arrive") {
+    if (!state.playerName) return officeCopy("clockFirst");
+    if (hasLanguageAssignment(state) && !state.language) return officeCopy("languageAsk", { name: state.playerName });
+    return officeCopy("clockFirstReady");
+  }
+  if (state.phase === "morning" && state.activeWork === OPENING_WORK && !state.solvedToday && !taskIsOpen(state)) {
+    return officeCopy("clockFirstEstimate");
+  }
+  return firstUse ? officeCopy("clockFirstAtWork") : clockLine();
+}
+
 $("office-clock").onclick = () => {
   peekAtClock();
   if (state.phase === "sunday") return;
-  const naming = isTutorial(state) && state.phase === "arrive";
-  bossSay(naming ? officeCopy("clockFirst") : clockLine());
+  const clockLesson = "lesson:clock";
+  const firstUse = isTutorial(state) && !companionState.seen.includes(clockLesson);
+  if (firstUse) {
+    companionState.seen.push(clockLesson);
+    const tip = $("compdori-clock-tip");
+    tip.classList.remove("hidden");
+    tip.textContent = officeCopy("clockHelp");
+    checkpoint();
+  }
+  bossSay(clockReaction(firstUse));
   resetIdle();
 };
 $("office-title").onclick = title;

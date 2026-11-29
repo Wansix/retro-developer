@@ -621,7 +621,10 @@ body:has(#screen-office.active) { min-height: 0; overflow: hidden; overscroll-be
 .compdori-copy { min-width: 0; height: 100%; overflow: auto; overscroll-behavior: contain; }
 .compdori-heading { display: contents; }
 #compdori-name { margin: 0 0 .24rem; color: #b8de95; font-size: .89rem; }
-#compdori-text { margin: 0; font-size: .82rem; line-height: 1.42; word-break: keep-all; overflow-wrap: anywhere; }
+#compdori-text, #compdori-clock-tip { margin: 0; font-size: .82rem; line-height: 1.42; word-break: keep-all; overflow-wrap: anywhere; }
+#compdori-panel:has(#compdori-clock-tip:not(.hidden)) { height: auto; }
+#office-aside #compdori-panel:has(#compdori-clock-tip:not(.hidden)) #compdori-text { display: none; }
+#office-lesson #compdori-clock-tip { margin-top: .35rem; }
 #office-lesson { flex: none; min-width: 0; }
 #office-lesson #compdori-panel {
   height: auto;
