@@ -127,7 +127,7 @@ export function mountOfficeCompanion({ getState, getShift, survival, paused, onC
     return true;
   }
 
-  function teach(topic) {
+  function teach(topic, copyTopic = topic) {
     if (!timer) return;
     if (!topic) {
       if (panel.parentElement !== lesson) return;
@@ -147,9 +147,9 @@ export function mountOfficeCompanion({ getState, getShift, survival, paused, onC
     highlight(topic);
     state.seen.push(id);
     state.pending = state.pending.filter(({ event }) => !["coding", "idle", "success"].includes(event));
-    const currentRules = survival() && Object.hasOwn(SURVIVAL_TUTORIAL_LINES, topic);
-    const lessonText = dialogueText((currentRules ? "tutorial.current." : "tutorial.") + topic,
-      (currentRules ? SURVIVAL_TUTORIAL_LINES : TUTORIAL_LINES)[topic]);
+    const currentRules = survival() && Object.hasOwn(SURVIVAL_TUTORIAL_LINES, copyTopic);
+    const lessonText = dialogueText((currentRules ? "tutorial.current." : "tutorial.") + copyTopic,
+      (currentRules ? SURVIVAL_TUTORIAL_LINES : TUTORIAL_LINES)[copyTopic]);
     state.last = { id, event: id, text: lessonText, at: Date.now() };
     typing?.abort();
     say(state.last);

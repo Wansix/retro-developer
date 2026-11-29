@@ -6,7 +6,7 @@ import { SCRUM_REPORTS, beginScrumDay, finishScrumDay, finishScrumRun, handleScr
 import { makeWork, gradeWork, optionalWorkOrder, problemBankWorkOrder, shortWorkOrder, workOrder, WORK_TYPES } from "./work-missions.js";
 import { applyLeisure, award, canOpenLeisure, initLeisure } from "./mines.js";
 import { DEPLOYMENT_WORK, OPENING_WORK, PROJECT_GOAL, nextProjectWork, projectReady, projectWorkDeck } from "./project-work.js";
-import { beginTask, daysUntilDelivery, hasFixedTime, LATE_SUBMISSION_PENALTY, hasSurvival, hasWorkFollowup, lowHealthStress, SHIFT_STORIES, SURVIVAL, taskCost, taskCostBeforeSpeed, taskLimitSeconds, taskOverdue, taskSpeedBonus, timePromises } from "./survival.js";
+import { beginTask, daysUntilDelivery, hasFixedTime, LATE_SUBMISSION_PENALTY, hasSurvival, hasWorkFollowup, lowHealthStress, SHIFT_STORIES, SURVIVAL, taskCost, taskCostBeforeSpeed, taskLimitSeconds, taskOverdue, taskSpeedBonus, stagedVitals, healthVisible, stressVisible, timePromises } from "./survival.js";
 import { INTERNET_ALERTS, internetItem, internetQuote } from "./intranet-feed.js";
 import { assignedLanguage, LANGUAGES } from "./office-languages.js";
 
@@ -144,7 +144,7 @@ export function newRun(seed = crypto.getRandomValues(new Uint32Array(1))[0], id 
   if (hasWorkContent(run)) {
     run.workOrder = hasChainedWork(run) ? projectWorkDeck(seed, ruleset >= FUNDAMENTALS_RULESET, hasOfficeClock(run), hasSurvival(run)) : hasProblemBank(run) ? problemBankWorkOrder(seed) :
       hasShortProject(run) ? shortWorkOrder() : workOrder(seed);
-    run.stress = 18;
+    run.stress = stagedVitals(run) ? 0 : 18;
     run.stats.workMinutes = 0;
     run.stats.workResults = Object.fromEntries(Object.keys(WORK_TYPES).map(type => [type, { attempts: 0, success: 0 }]));
     initLeisure(run);
@@ -553,7 +553,7 @@ function completeWork(s, mission, move) {
     s.workResult = { elapsed: task?.elapsed ?? null, speedBonus, spent: before - s.remaining };
     if (hasOptionalWork(s)) Object.assign(s.workResult, { base, saved: base - minutes, remaining: s.remaining });
   }
-  change(s, timed ? { ...reward, score: reward.score + speedBonus, stress: (reward.stress ?? 0) + (overdue ? 5 : 0) } : reward);
+  change(s, timed ? { ...reward, score: reward.score + speedBonus, stress: (stagedVitals(s) ? 24 : reward.stress ?? 0) + (overdue ? 5 : 0) } : reward);
   s.effects = [move === DEBUG_PASS_MOVE ? "디버그로 검수 성공을 처리했다." :
     mission.explanation ?? (mission.fromBank ? "공개·숨겨진 테스트를 모두 통과했다." : "기능 검수를 통과했다.")];
   if (hasChainedWork(s)) s.effects[0] += ` ${mission.optional ? "선택 업무" : "업무"} +1건 · ${timed ? "평판" : "평가"} +${reward.score + speedBonus} · 시간 −${formatMinutes(s.workResult?.spent ?? minutes)}`;
@@ -601,7 +601,7 @@ function workFailure(s, mission, move, baseMinutes = RETRY_MINUTES, stress = 6) 
   if (mission.type === "code") chargeCoding(s, minutes);
   else spendTime(s, minutes);
   workAttempt(s, mission, false, minutes);
-  change(s, { stress, hp: task && s.stress >= 75 ? -2 : 0 });
+  change(s, { stress, hp: task && stressVisible(s) && s.stress >= 75 ? -2 : 0 });
   s.moves.push(move);
   settleCosts(s);
   return minutes;
@@ -932,8 +932,14 @@ export function options(s) {
       ];
     }
     case "lunch":
+      if (!healthVisible(s)) return [
+        choice("rest", "혼자 먹고 잠깐 쉰다", "조용히 쉬고 오후 업무로"),
+        choice("park", "박 대리와 밥을 먹는다", "박 대리 관계 +2"),
+        choice("help", "이 대리와 먹고 밀린 일을 돕는다", "이 대리 관계 +2 · 추가 일감 1건"),
+        choice("kim", "김 과장 대신 전화를 받고 같이 먹는다", "평판 +8"),
+      ];
       return [
-        choice("rest", "혼자 먹고 잠깐 쉰다", hasChainedWork(s) ? "체력 +10 · 스트레스 −10" : "체력 +10"),
+        choice("rest", "혼자 먹고 잠깐 쉰다", hasChainedWork(s) && stressVisible(s) ? "체력 +10 · 스트레스 −10" : "체력 +10"),
         choice("park", "박 대리와 밥을 먹는다", "체력 +5 · 박 대리 관계 +2"),
         choice("help", "이 대리와 먹고 밀린 일을 돕는다", hasChainedWork(s)
           ? `체력 +3 · 이 대리 관계 +2 · 추가 일감 ${s.relations.lee >= 2 ? "−" : "+"}1건`
@@ -1030,9 +1036,9 @@ function survivalWorkOptions(s) {
   const canNegotiate = s.stats.reportTrust >= SURVIVAL.meetingTrust.high || s.relations.planning >= 2 || s.relations.qa >= 3;
   const completed = hasWorkFollowup(s) && !s.activeWork && !s.deliverySubmitted &&
     (hasOptionalWork(s) ? s.solvedToday && s.workDoneToday > 0 : !!s.workResult);
-  const coffee = !s.coffee && (completed || !isTutorial(s) && (!cleanup || !canNegotiate || !offered));
+  const coffee = healthVisible(s) && !s.coffee && (completed || !isTutorial(s) && (!cleanup || !canNegotiate || !offered));
   const coffeeVitals = isTutorial(s) && s.phase !== "overtime" && !s.burst?.remaining
-    ? `체력 ${s.hp} → ${Math.min(100, s.hp + 5)} · 스트레스 ${s.stress} → ${Math.max(0, s.stress - 12)}`
+    ? `체력 ${s.hp} → ${Math.min(100, s.hp + 5)}` + (stressVisible(s) ? ` · 스트레스 ${s.stress} → ${Math.max(0, s.stress - 12)}` : "")
     : "체력 +5 · 스트레스 −12";
   const overtimeCoffee = completed && s.phase === "overtime" ? ` · 야근 소모 체력 −${COFFEE_MINUTES * SURVIVAL.overtime.hpPerHour / 60}` : "";
   const canStart = offered && budget >= codingCost(s, offered);

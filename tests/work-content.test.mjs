@@ -6,7 +6,7 @@ import { MINE_BREAK_COST, MINE_WARNING_SECONDS, mineNeighbors } from "../src/min
 import { gradeWork, makeWork, WORK_TYPES, workOrder } from "../src/work-missions.js";
 import { OPTIONAL_WORK_RULESET, SATURDAY_SHIFT_RULESET, formatDate, LANGUAGE_ASSIGNMENT_RULESET, OFFICE_CLOCK_RULESET, PROBLEM_BANK_RULESET, SHORT_PROJECT_RULESET, WORK_CONTENT_RULESET } from "../src/records-schema.js";
 import { DEPLOYMENT_WORK, PROJECT_GOAL, nextProjectWork, projectReady } from "../src/project-work.js";
-import { stressPenalty, SURVIVAL, WORK_FOLLOWUP_RULESET } from "../src/survival.js";
+import { healthVisible, stressVisible, taskCostBeforeSpeed, stressPenalty, SURVIVAL, WORK_FOLLOWUP_RULESET } from "../src/survival.js";
 import { LANGUAGES, assignedLanguage } from "../src/office-languages.js";
 import { MODE_RULESET } from "../src/play-mode.js";
 import { normalizeCheckpoint } from "../src/run-checkpoint.js";
@@ -963,4 +963,42 @@ test("decisions carried from first week create handoff costs and a documented cu
   step(run, "coffee");
   assert.equal(run.stats.overtimeMinutes, 15);
   assert.ok(run.hp <= hp + 5 - 2);
+});
+
+test("first-day vitals appear in order and only afternoon work pays the stress surcharge", () => {
+  const s = newRun(3);
+  step(s, "stack-none", "arrive", "promise-standard");
+  assert.equal(healthVisible(s), false);
+  assert.equal(stressVisible(s), false);
+  assert.ok(recordTaskTime(s, 20));
+  assert.ok(submitSolution(s));
+  assert.equal(healthVisible(s), true);
+  assert.equal(s.hp, 97);
+  assert.doesNotMatch(options(s).find(o => o.id === "coffee").detail, /스트레스/);
+  for (const seconds of [50, 40]) {
+    step(s, "midday-report", "nextWork", "promise-standard");
+    assert.ok(recordTaskTime(s, seconds));
+    assert.ok(submitSpecialWork(s, currentMission(s).correct).passed);
+  }
+  assert.equal(s.stress, 72);
+  assert.equal(stressVisible(s), false);
+  step(s, "midday-report", "work-log", "rest");
+  assert.equal(stressVisible(s), true);
+  assert.equal(s.stress, 62);
+  const rested = structuredClone(s);
+  step(rested, "coffee");
+  assert.equal(rested.stress, 50);
+  for (const run of [s, rested]) step(run, "nextWork", "promise-standard");
+  assert.equal(taskCostBeforeSpeed(s, currentMission(s)) - taskCostBeforeSpeed(rested, currentMission(rested)), 5);
+  assert.ok(codingCost(s) > codingCost(rested));
+  assert.deepEqual(normalizeCheckpoint({state:s}).state, s);
+});
+
+test("exhausting health ends the run in hospital", () => {
+  const run = newRun(3);
+  step(run, "stack-none", "arrive", "promise-standard");
+  run.hp = 2;
+  assert.ok(submitSolution(run));
+  assert.equal(run.hp, 0);
+  assert.equal(run.ending, "hospital");
 });

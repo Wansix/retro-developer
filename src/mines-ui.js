@@ -1,3 +1,4 @@
+import { stressVisible } from "./survival.js";
 import { canPlayMines, isTutorial, playMinesAction } from "./office.js";
 import { MINE_BREAK_COST, MINE_COUNT, MINE_SIZE, nearbyMines } from "./mines.js";
 import { formatMinutes } from "./records-schema.js";
@@ -66,7 +67,7 @@ export function mountMinesWindow({ state, active, busy, recordBest, onChange, on
     text("mines-count", `⚑ ${MINE_COUNT - flags}`);
     text("mines-seconds", `◷ ${board.seconds}초`);
     text("mines-best", best ? `최고 기록 ${best}초` : "최고 기록 —");
-    text("mines-budget", `업무 ${formatMinutes(run.remaining)} · 스트레스 ${run.stress}/100`);
+    text("mines-budget", `업무 ${formatMinutes(run.remaining)}` + (stressVisible(run) ? ` · 스트레스 ${run.stress}/100` : ""));
     text("mines-warning", warning ? `이 대리: 발소리야! ${warning}초 안에 창을 숨겨!` : "");
     text("mines-status", { playing: "숫자는 주변의 지뢰 수예요.", won: "지뢰 제거 완료!", lost: "지뢰를 밟았어요." }[board.result]);
     $("mines-flag").setAttribute("aria-pressed", String(flagMode));

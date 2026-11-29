@@ -1815,3 +1815,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 }
 .first-work-result #work-panel #work-result,
 .first-work-result #work-panel #work-offer { padding: .4rem; }
+
+#vitals-lesson { max-width: min(24rem, 92vw); }
+#vitals-lesson p { line-height: 1.55; word-break: keep-all; }
+#stress-time-cost { font-weight: 700; }

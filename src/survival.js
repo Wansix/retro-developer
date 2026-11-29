@@ -1,10 +1,13 @@
-import { FIXED_TIME_RULESET } from "./records-schema.js";
+import { FIXED_TIME_RULESET, VITALS_TUTORIAL_RULESET } from "./records-schema.js";
 import { MODE_TIMER_MULTIPLIER, playMode } from "./play-mode.js";
 
 export const SURVIVAL_RULESET = 12;
 export const WORK_FOLLOWUP_RULESET = 14;
 export const hasWorkFollowup = state => state.ruleset >= WORK_FOLLOWUP_RULESET;
 export const hasFixedTime = state => state.ruleset >= FIXED_TIME_RULESET;
+export const stagedVitals = s => s.ruleset >= VITALS_TUTORIAL_RULESET && s.day === 1;
+export const healthVisible = s => !stagedVitals(s) || s.progress > 0;
+export const stressVisible = s => !stagedVitals(s) || (s.progress > 0 && ["afternoon", "report", "leave", "overtime"].includes(s.phase));
 export const LATE_SUBMISSION_PENALTY = 3;
 const MAX_SPEED_BONUS = 6;
 const SPEED_DISCOUNT_DIVISOR = 5 * MAX_SPEED_BONUS;
@@ -77,7 +80,7 @@ export function taskCostBeforeSpeed(state, mission) {
   const hurried = task ? task.elapsed <= (task.limit + task.burstBonus) / 2 : true;
   const floor = Math.ceil(workMinutes(mission) * (hurried ? .5 : .75));
   const extra = task && taskOverdue(task) ? SURVIVAL.timer.timeoutMinutes : 0;
-  const stress = stressPenalty(state.stress);
+  const stress = stressVisible(state) ? stressPenalty(state.stress) : 0;
   const already = task?.overhead ?? 0;
   const actual = Math.ceil(pending / SURVIVAL.timer.secondsPerMinute);
   const base = Math.max(floor, actual - already) + extra;

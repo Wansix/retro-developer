@@ -15,7 +15,8 @@ export const SATURDAY_SHIFT_RULESET = 11;
 export const PROJECT_WORKDAYS = 10;
 export const OPTIONAL_WORK_RULESET = 15;
 export const FIXED_TIME_RULESET = 16;
-export const RULESET = FIXED_TIME_RULESET;
+export const VITALS_TUTORIAL_RULESET = 17;
+export const RULESET = VITALS_TUTORIAL_RULESET;
 
 export const calendarDayForWorkday = (day, daysPerWeek = 5) => day + (7 - daysPerWeek) * Math.floor((day - 1) / daysPerWeek);
 export const workdayForCalendarDay = (day, daysPerWeek = 5) => day - (7 - daysPerWeek) * Math.floor((day - 1) / 7);

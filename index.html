@@ -227,6 +227,7 @@
       <main id="work-panel">
         <div id="task-tools" class="hidden">
           <div id="task-clock" class="hidden"><span id="task-clock-label">남은 시간</span> <strong id="task-countdown" role="timer"></strong><span id="task-alert" class="visually-hidden" role="status"></span></div>
+          <span id="stress-time-cost" class="hidden"></span>
           <button id="task-defer" class="act-btn hidden" type="button" aria-label="업무를 다음 근무일로 이월 · 보고 신뢰도 4 감소">업무 이월</button>
           <button id="burst-launch" class="act-btn hidden" type="button">BURST MODE</button>
           <div id="burst-status" class="hidden" role="status"></div>
@@ -405,14 +406,19 @@
       <p id="challenge-hint"></p>
       <form method="dialog"><button class="btn">업무로 돌아가기</button></form>
     </dialog>
+    <dialog id="vitals-lesson" class="work-note" aria-labelledby="vitals-lesson-title">
+      <h2 id="vitals-lesson-title"></h2>
+      <p id="vitals-lesson-text"></p>
+      <form method="dialog"><button class="btn primary" autofocus>확인했어요</button></form>
+    </dialog>
     <dialog id="office-guide" aria-labelledby="office-guide-title">
       <div class="office-guide-head">
         <span class="comdori-avatar" aria-hidden="true"></span>
         <h2 id="office-guide-title">업무 안내</h2>
       </div>
       <dl>
-        <dt><span class="stat-icon health-icon" aria-hidden="true">♥</span>체력</dt>
-        <dd>야근하면 줄고, 쉬거나 정시 퇴근하면 회복돼요. 0이면 게임이 끝나요.</dd>
+        <dt id="guide-health-label"><span class="stat-icon health-icon" aria-hidden="true">♥</span>체력</dt>
+        <dd id="guide-health-copy">야근하면 줄고, 쉬거나 정시 퇴근하면 회복돼요. 0이면 게임이 끝나요.</dd>
         <dt id="guide-stress-label"><span class="stat-icon score-icon" aria-hidden="true">≈</span>스트레스</dt>
         <dd id="guide-stress-copy">75 이상이면 제출에 10분이 더 걸려요. 지뢰찾기는 업무 시간을 써서 스트레스를 낮춰요.</dd>
         <dt><span class="stat-icon time-icon" aria-hidden="true">◷</span>업무 시간</dt>

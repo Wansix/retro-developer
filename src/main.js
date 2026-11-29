@@ -29,7 +29,7 @@ import { OPENING_WORK, PROJECT_GOAL } from "./project-work.js";
 import { LANGUAGES } from "./office-languages.js";
 import { mountOfficePresence } from "./office-presence.js";
 import { mountWorkTimer } from "./work-timer-ui.js";
-import { hasFixedTime, hasSurvival, hasWorkFollowup, SURVIVAL } from "./survival.js";
+import { stagedVitals, healthVisible, stressVisible, stressPenalty, hasFixedTime, hasSurvival, hasWorkFollowup, SURVIVAL } from "./survival.js";
 import { mountCodeHighlight } from "./code-highlight.js";
 
 const $ = (id) => document.getElementById(id);
@@ -545,11 +545,11 @@ function hud() {
   const beforeFirstWork = learning && ["arrive", "scrum", "assign"].includes(state.phase);
   const solving = learning && isCoding(state.phase) && !!state.task;
   $("screen-office").classList.toggle("first-day-solving", solving);
-  $("vitals-open").classList.toggle("hidden", !solving);
-  $("work-vitals-values").textContent = `체력 ${state.hp} · 스트레스 ${state.stress}`;
+  $("vitals-open").classList.toggle("hidden", !solving || !healthVisible(state));
+  $("work-vitals-values").textContent = `체력 ${state.hp}` + (stressVisible(state) ? ` · 스트레스 ${state.stress}` : "");
   if (!solving && $("work-vitals").matches(":popover-open")) $("work-vitals").hidePopover();
   $("hud-dday").parentElement.classList.toggle("hidden", learning);
-  $("hud-hp").parentElement.classList.toggle("hidden", beforeFirstWork || solving);
+  $("hud-hp").parentElement.classList.toggle("hidden", beforeFirstWork || solving || !healthVisible(state));
   $("hud-progress").parentElement.classList.toggle("hidden", learning && !progress);
   $("hud-score").parentElement.classList.toggle("hidden", learning && !progress);
   $("hud-scope").parentElement.classList.toggle("hidden", learning && !state.scope);
@@ -560,7 +560,7 @@ function hud() {
   $("hud-scope").textContent = `${state.scope}건`;
   $("hud-time-item").classList.toggle("hidden", !isCoding(state.phase));
   $("hud-time").textContent = formatMinutes(state.remaining);
-  $("hud-stress-item").classList.toggle("hidden", !hasWorkContent(state) || beforeFirstWork || solving);
+  $("hud-stress-item").classList.toggle("hidden", !hasWorkContent(state) || beforeFirstWork || !stressVisible(state) || (solving && !stagedVitals(state)));
   $("hud-stress").textContent = state.stress ?? "";
   $("mines-launch").classList.toggle("hidden", !hasWorkContent(state) || !isCoding(state.phase) || (learning && !progress));
   $("scrum-trust").classList.toggle("hidden", !state.scrum || learning);
@@ -755,6 +755,7 @@ function firstDayLesson() {
 
 function currentLesson() {
   if (isTutorial(state)) {
+    if (stagedVitals(state) && ["leave", "overtime"].includes(state.phase)) return null;
     if (state.phase === "leave") return "health";
     if (state.phase === "overtime") return "stress";
     if (state.phase === "morning") {
@@ -1098,7 +1099,9 @@ function renderOffice(focus = false, { reaction } = {}) {
     : "mission-title";
   $("screen-office").classList.toggle("office-active-work", !!activePane);
   minesWindow.sync();
-  companion.teach(currentLesson());
+  const topic = currentLesson();
+  const openingInstructions = stagedVitals(state) && topic === "time";
+  companion.teach(topic, openingInstructions ? (playMode(state) === "assembly" ? "firstAssembly" : "firstEditor") : topic);
   syncLessonControls();
   taskTimer.sync();
   checkpoint();
@@ -1112,6 +1115,7 @@ function renderOffice(focus = false, { reaction } = {}) {
     if (readingFirstLesson()) target = "lesson-next";
     $(target).focus({ preventScroll: true });
   }
+  showVitalsLesson();
   if (reaction) {
     react(reaction);
     return;
@@ -1158,9 +1162,32 @@ function renderOffice(focus = false, { reaction } = {}) {
   }
 }
 
+function showVitalsLesson() {
+  if (!stagedVitals(state) || !inOffice() || !healthVisible(state)) return;
+  const key = !companionState.seen.includes("vitals:health") ? "vitals:health" :
+    stressVisible(state) && !companionState.seen.includes("vitals:stress") ? "vitals:stress" : null;
+  const dialog = $("vitals-lesson");
+  if (!key || dialog.open) return;
+  const health = key === "vitals:health";
+  const extra = stressPenalty(state.stress);
+  $("vitals-lesson-title").textContent = health ? `첫 업무 완료 · 체력 ${state.hp}/100` : `오후 근무 · 스트레스 ${state.stress}/100`;
+  $("vitals-lesson-text").textContent = health
+    ? "업무를 하면 체력을 써요. 체력은 커피나 정시 퇴근으로 회복해요. 0이 되면 병원에 실려 가고 이번 회차는 끝나요."
+    : `오늘은 업무를 끝낼 때마다 스트레스가 쌓여요. ${extra ? `지금은 스트레스 때문에 기본 제출 시간이 ${extra}분 늘어요.` : "스트레스가 60이 되면 기본 제출 시간이 5분 늘어요."} 커피를 마시면 스트레스가 12 내려가요.`;
+  const acknowledge = () => {
+    if (!companionState.seen.includes(key)) companionState.seen.push(key);
+    checkpoint();
+  };
+  dialog.querySelector("form").onsubmit = acknowledge;
+  dialog.oncancel = acknowledge;
+  dialog.onclose = () => taskTimer.sync();
+  dialog.showModal();
+}
+
 function showOfficeGuide() {
-  $("guide-stress-label").classList.toggle("hidden", !hasWorkContent(state));
-  $("guide-stress-copy").classList.toggle("hidden", !hasWorkContent(state));
+  for (const id of ["guide-health-label", "guide-health-copy"]) $(id).classList.toggle("hidden", !healthVisible(state));
+  $("guide-stress-label").classList.toggle("hidden", !hasWorkContent(state) || !stressVisible(state));
+  $("guide-stress-copy").classList.toggle("hidden", !hasWorkContent(state) || !stressVisible(state));
   const survival = hasSurvival(state);
   $("burst-setting").classList.toggle("hidden", !survival);
   $("guide-score-label").textContent = survival ? "사내 평판" : "인사평가";

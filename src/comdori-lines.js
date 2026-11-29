@@ -174,6 +174,8 @@ export const COMDORI_LINES = {
 };
 
 export const SURVIVAL_TUTORIAL_LINES = {
+    firstAssembly: "‘풀이 시작’을 누르고 코드 조각을 골라 보세요. ‘코드 실행’으로 Hello, World!가 나오면 ‘업무 제출’을 누르세요.",
+    firstEditor: "‘풀이 시작’을 누르고 편집기에 첫인사를 출력하는 코드를 써 보세요. ‘코드 실행’으로 Hello, World!가 나오면 ‘업무 제출’을 누르세요.",
     fixedTime: "‘업무 열기’를 누르면 첫 문제 설명이 나와요. 설명을 읽는 동안 타이머는 멈춰 있어요.",
     estimate: "과장님께 몇 분 안에 끝낼지 약속하세요. 카드 아래 타이머가 실제 풀이 시간입니다.",
     time: "Hello, World!를 출력하는 문제예요. 준비되면 ‘풀이 시작’을 누르세요. 풀이와 검색 중에는 타이머가 흐르고, 업무 안내와 코드 실행 중에는 멈춰요.",

@@ -1,6 +1,6 @@
 import { burstRecoveryCost, canBurst, canSubmit, codingCost, currentMission, isCoding, pausesForNoon, recordTaskTime } from "./office.js";
 import { formatMinutes, formatSeconds } from "./records-schema.js";
-import { daysUntilDelivery, hasSurvival, SURVIVAL } from "./survival.js";
+import { daysUntilDelivery, hasSurvival, stagedVitals, stressVisible, stressPenalty, SURVIVAL } from "./survival.js";
 import { playDeadlineCue } from "./dialogue.js";
 
 export function mountWorkTimer({ getState, isActive, isPaused, researching, save, onDefer, onBurst, onTimeout, onBudgetChange, onPhaseChange }) {
@@ -38,6 +38,12 @@ export function mountWorkTimer({ getState, isActive, isPaused, researching, save
     if (burst) screen.classList.remove("burst-crash");
     if (focused && !burst && active) screen.classList.add("burst-crash");
     focused = burst;
+    const penalty = covered && stagedVitals(s) && stressVisible(s) ? stressPenalty(s.stress) : 0;
+    $("stress-time-cost").classList.toggle("hidden", !penalty);
+    if (penalty) {
+      const label = `스트레스 ${s.stress} · 기본 제출 시간 +${penalty}분`;
+      if ($("stress-time-cost").textContent !== label) $("stress-time-cost").textContent = label;
+    }
     if (!covered) return;
     const left = task.limit + task.burstBonus - task.elapsed;
     const nextUrgency = left < 0 ? "exceeded" : left <= 15 ? "soon" : "";
