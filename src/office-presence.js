@@ -7,7 +7,6 @@ export const PRESENCE_LINES = {
   window: "볼일은 다 봤나? 이쪽은 아까 화면 그대로야.",
   pointer: "신입, 어디 가나? 작업 창은 열어 둬.",
   idle: "신입, 자나? 아니면 또 어디서부터 설명할지 생각 중이야?",
-  weekend: "주말에 자발적으로 출근했네. 여기 달력에는 평일이긴 한데.",
   devtools: "신입, 뭘 열어보는 거야? 거기에도 퇴근 버튼은 없어.",
   editorMenu: "신입, 우클릭해 봐도 메뉴에 퇴근은 없어.",
 };
@@ -97,7 +96,7 @@ export function mountOfficePresence({ editor, active, available, read, save, bos
     }
     if (clockPending && available() && Date.now() - lastInput >= 2500) {
       const now = new Date();
-      const kind = now.getHours() < 5 ? "lateLocal" : [0, 6].includes(now.getDay()) ? "weekend" : mobile.matches ? "mobile" : null;
+      const kind = now.getHours() < 5 ? "lateLocal" : mobile.matches ? "mobile" : null;
       clockPending = !!kind && !read().includes(kind) && !say(kind);
       if (kind) return;
     }

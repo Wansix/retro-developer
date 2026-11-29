@@ -29,7 +29,7 @@ const COMPANION_EVENTS = {
 const PRESENCE = {
   mobile: "모바일에서 코딩 화면 대기", mobileWork: "모바일에서 업무 실행", tab: "다른 탭에 5초 이상 다녀옴",
   window: "다른 창에 5초 이상 다녀옴", pointer: "작업 화면 밖에 마우스를 둠", idle: "30초 이상 무입력",
-  weekend: "현실의 주말 접속", devtools: "개발자 도구 단축키 누름", editorMenu: "편집기 우클릭",
+  devtools: "개발자 도구 단축키 누름", editorMenu: "편집기 우클릭",
 };
 const BOSS_EVENTS = { idle: "오래 작업 중", error: "코드 실행 오류", success: "검수 통과·추가 일감", coffee: "커피를 타 왔을 때", leave: "일반 퇴근 준비" };
 const SCRUM_EVENTS = { short: "회의를 짧게 시작", question: "막힌 점에 대한 추가 질문", extra: "후속 회의 소집", director: "정 부장 참석", caught: "어제 한 약속을 지키지 못함" };
