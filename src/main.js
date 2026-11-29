@@ -225,10 +225,27 @@ const assembly = mountAssembly(order => {
 });
 
 const inOffice = () => $("screen-office").classList.contains("active");
+function readingFirstLesson() {
+  return !!state?.task && currentLesson() === "time" && hasSurvival(state) &&
+    !companionState.seen.includes("lesson:started") &&
+    ["lesson:time", "lesson:input"].includes(companionState.last?.event);
+}
+
+function syncLessonControls() {
+  const reading = readingFirstLesson();
+  $("coding-panel").inert = reading;
+  if (!reading) {
+    $("lesson-next-label").textContent = playMode(state) === "assembly" ? "다음 · 코드 조립" : "다음 · 코드 입력";
+    return;
+  }
+  $("lesson-next").classList.remove("hidden");
+  $("lesson-next-label").textContent = companionState.last.event === "lesson:time" ? "다음 설명" : "풀이 시작";
+}
+
 const taskTimer = mountWorkTimer({
   getState: () => state,
   isActive: inOffice,
-  isPaused: () => busy || document.hidden || !!state?.leisure?.open || !!officeLines.length ||
+  isPaused: () => readingFirstLesson() || busy || document.hidden || !!state?.leisure?.open || !!officeLines.length ||
     !!$("office-scene").dataset.speaking || !!document.querySelector("dialog[open]") || coworkerHelp.matches(":popover-open"),
   researching: () => $("desk-internet").contains(document.activeElement),
   save: checkpoint,
@@ -267,7 +284,22 @@ const companion = mountOfficeCompanion({
   paused: () => officeGuide.open || coworkerHelp.matches(":popover-open") || $("challenge-help").open || !!state?.leisure?.warning,
   onChange: checkpoint,
   onLessonNext() {
-    companion.teach("input");
+    if (readingFirstLesson()) {
+      if (companionState.last.event === "lesson:time") {
+        companion.teach("input");
+        syncLessonControls();
+        $("lesson-next").focus();
+        return;
+      }
+      companionState.seen.push("lesson:started");
+      companionState.last = null;
+      companion.teach(null);
+      syncLessonControls();
+      checkpoint();
+      taskTimer.sync();
+    } else {
+      companion.teach("input");
+    }
     (playMode(state) === "assembly" ? $("assembly-title") : editor).focus({ preventScroll: true });
   },
 });
@@ -509,7 +541,6 @@ function hud() {
   else if (clockPeekPhase) updateClockReadout();
   const mode = playMode(state);
   $("hud-play-mode").textContent = PLAY_MODES[mode];
-  $("lesson-next-label").textContent = mode === "assembly" ? "다음 · 코드 조립" : "다음 · 코드 입력";
   $("hud-date").textContent = state.phase === "sunday" ? formatDate(state.day) : `${projectDay(state)}일차 · ${formatDate(state.day)}`;
   $("hud-dday").textContent = `D-${projectDay(state, state.deadline) - projectDay(state)}`;
   $("hud-dday").title = hasShortProject(state) ? "남은 근무일 기준" : "남은 날짜 기준";
@@ -1054,11 +1085,13 @@ function renderOffice(focus = false, { reaction } = {}) {
   $("screen-office").classList.toggle("office-active-work", !!activePane);
   minesWindow.sync();
   companion.teach(currentLesson());
+  syncLessonControls();
   taskTimer.sync();
   checkpoint();
   if (focus) {
     let target = $("name-form").classList.contains("hidden") ? activePane ?? "shift-title" : "player-name";
     if (target === "mission-title" && $("mission-panel").inert) target = "internet-view";
+    if (readingFirstLesson()) target = "lesson-next";
     $(target).focus({ preventScroll: true });
   }
   if (reaction) {
