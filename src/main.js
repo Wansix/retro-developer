@@ -724,7 +724,10 @@ function currentLesson() {
     if (state.phase === "morning") {
       const mission = currentMission(state);
       if (state.solvedToday && (state.workDoneToday ?? 1) === 1) return "score";
-      if (mission?.id === MISSIONS[0].id && !state.solvedToday && taskIsOpen(state)) return "time";
+      if (mission?.id === MISSIONS[0].id && !state.solvedToday) {
+        if (taskIsOpen(state)) return "time";
+        if (state.remaining >= codingCost(state, mission)) return "estimate";
+      }
       if (mission?.fundamentals && taskIsOpen(state)) return "practice";
     }
   } else if (state.shift === 2) {

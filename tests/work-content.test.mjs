@@ -400,6 +400,9 @@ test("the first shift uses the full schedule and only unlocks the afternoon assi
 });
 
 test("first-day promise cards show the same real countdown that starts after a choice", () => {
+  const labels = ["20분을 약속한다", "30분을 약속한다", "45분을 약속한다", "코드를 확인하고 일정을 약속한다"];
+  const details = ["견적 평판 +3", "보통 일정", "견적 평판 −3", "사전 조사 10분 사용 · 약속 35분 즉시 확정"];
+  const reputation = [3, 0, -3, 0];
   for (const mode of ["assembly", "real_coding"]) {
     for (const relaxed of [false, true]) {
       const run = newRun(3, undefined, undefined, mode);
@@ -408,13 +411,13 @@ test("first-day promise cards show the same real countdown that starts after a c
       const limits = relaxed ? ["01:20", "02:00", "03:00", "02:20"] : ["00:40", "01:00", "01:30", "01:10"];
       for (const [index, { id, label, detail }] of options(run).entries()) {
         const [minutes, seconds] = limits[index].split(":").map(Number);
-        assert.ok((label + detail).includes("게임 속"));
-        assert.ok(detail.includes(`실제 타이머 ${limits[index]}`));
+        assert.equal(label, labels[index]);
+        assert.equal(detail, `실제 타이머 ${limits[index]} · ${details[index]}`);
         const accepted = structuredClone(run);
         step(accepted, id);
         assert.equal(accepted.task.limit, minutes * 60 + seconds);
+        assert.equal(accepted.score - run.score, reputation[index]);
         if (id === "promise-inspect") {
-          assert.match(detail, /사전 조사 10분 사용 · 게임 속 약속 35분 즉시 확정/);
           assert.equal(accepted.remaining, run.remaining - 10);
         }
         if (id === "promise-short" && !relaxed) {

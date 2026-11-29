@@ -1011,9 +1011,9 @@ function survivalWorkOptions(s) {
     return timePromises(s, mission).map(promise => {
       const { id, minutes, reputation, inspection } = promise;
       const promised = formatMinutes(minutes);
-      const label = inspection ? "코드를 확인하고 일정을 약속한다" : `${firstDay ? "게임 속 " : ""}${promised}을 약속한다`;
+      const label = inspection ? "코드를 확인하고 일정을 약속한다" : `${promised}을 약속한다`;
       const effect = reputation ? `${firstDay ? "견적 " : ""}평판 ${reputation > 0 ? "+" : "−"}${Math.abs(reputation)}` : "보통 일정";
-      const schedule = firstDay ? `게임 속 약속 ${promised}` : `${promised} 일정`;
+      const schedule = firstDay ? `약속 ${promised}` : `${promised} 일정`;
       const detail = inspection ? `사전 조사 ${inspection}분 사용 · ${schedule} 즉시 확정` : effect;
       const timer = firstDay ? `실제 타이머 ${formatSeconds(taskLimitSeconds(s, mission, promise))}` : "";
       const item = choice(id, label, firstDay ? `${timer} · ${detail}` : detail, budget < codingCost(s) + (inspection ?? 0));
