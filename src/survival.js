@@ -1,8 +1,11 @@
+import { FIXED_TIME_RULESET } from "./records-schema.js";
 import { MODE_TIMER_MULTIPLIER, playMode } from "./play-mode.js";
 
 export const SURVIVAL_RULESET = 12;
 export const WORK_FOLLOWUP_RULESET = 14;
 export const hasWorkFollowup = state => state.ruleset >= WORK_FOLLOWUP_RULESET;
+export const hasFixedTime = state => state.ruleset >= FIXED_TIME_RULESET;
+export const LATE_SUBMISSION_PENALTY = 3;
 const MAX_SPEED_BONUS = 6;
 const SPEED_DISCOUNT_DIVISOR = 5 * MAX_SPEED_BONUS;
 
@@ -60,9 +63,10 @@ export function taskOverdue(task) {
   return task.elapsed > task.limit + task.burstBonus;
 }
 
-export function taskSpeedBonus(task) {
+export function taskSpeedBonus(task, state) {
   const limit = task.limit + task.burstBonus;
-  return task.missed ? 0 : Math.floor(MAX_SPEED_BONUS * Math.max(0, limit - task.elapsed) / limit);
+  if (task.missed || task.elapsed >= limit) return 0;
+  return Math.max(hasFixedTime(state) ? 1 : 0, Math.floor(MAX_SPEED_BONUS * (limit - task.elapsed) / limit));
 }
 
 export function taskCostBeforeSpeed(state, mission) {
@@ -85,12 +89,12 @@ export function taskCostBeforeSpeed(state, mission) {
 export function taskCost(state, mission) {
   const cost = taskCostBeforeSpeed(state, mission);
   if (!hasWorkFollowup(state)) return cost;
-  const speed = state.task ? taskSpeedBonus(state.task) : MAX_SPEED_BONUS;
+  const speed = state.task ? taskSpeedBonus(state.task, state) : MAX_SPEED_BONUS;
   return cost - Math.floor(cost * speed / SPEED_DISCOUNT_DIVISOR);
 }
 
 export const SHIFT_STORIES = {
-  2: { title: "시계는 거짓말을 안 한다", text: "김 과장이 업무마다 예상 완료 시간을 적으라고 했다. 어제 받은 일도 업무표에 남아 있다.", effect: {} },
+  2: { title: "시계는 거짓말을 안 한다", text: "업무표에 오늘 할 일과 기본 시간이 적혀 있다. 어제 받은 일도 업무표에 남아 있다.", effect: {} },
   3: { title: "박 대리가 먼저 본 업무표", text: "박 대리가 가장 빨리 끝나는 일을 먼저 챙겼다. 평판이나 관계가 좋으면 이번엔 순서를 바꿀 수 있다.", effect: {} },
   4: { title: "간단한 변경", text: "기획팀이 오전부터 구두로 기능을 추가했다. 이번엔 회의록에 남길 수 있다.", effect: { stress: 7 } },
   5: { title: "첫 전체 프로젝트 회의", text: "영업팀과 QA가 서로 다른 납품표를 들고 왔다.", effect: {} },

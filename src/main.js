@@ -29,7 +29,7 @@ import { OPENING_WORK, PROJECT_GOAL } from "./project-work.js";
 import { LANGUAGES } from "./office-languages.js";
 import { mountOfficePresence } from "./office-presence.js";
 import { mountWorkTimer } from "./work-timer-ui.js";
-import { hasSurvival, hasWorkFollowup, SURVIVAL } from "./survival.js";
+import { hasFixedTime, hasSurvival, hasWorkFollowup, SURVIVAL } from "./survival.js";
 import { mountCodeHighlight } from "./code-highlight.js";
 
 const $ = (id) => document.getElementById(id);
@@ -678,6 +678,10 @@ function phaseStory() {
         if (state.solvedToday) return `${budget} 업무표에 남겨 두었다. 다음 근무일에 초안부터 이어간다.`;
         if (!state.task) {
           $("shift-title").textContent = mission.notice ?? mission.title;
+          if (hasFixedTime(state)) {
+            if (mission.id === MISSIONS[0].id) return "Hello, World!를 출력하세요.";
+            return mission.requirement ?? mission.prompt ?? mission.title;
+          }
           const estimate = missionNotice(state).estimate;
           if (isTutorial(state)) {
             const speed = hasWorkFollowup(state) ? " 빠르게 제출하면 차감 시간이 줄고 속도 평판을 받습니다." : "";
@@ -685,7 +689,7 @@ function phaseStory() {
           }
           return `${budget} 예상 ${estimate}. 김 과장 ‘신입, 이거 얼마나 걸려?’`;
         }
-        return `${budget} 약속 시간을 넘겨도 제출할 수 있다. 남은 업무 시간을 확인하자.`;
+        return `${budget} 제한 시간을 넘겨도 제출할 수 있다. 남은 업무 시간을 확인하자.`;
       }
       const needed = codingCost(state);
       if (hasChainedWork(state)) {
@@ -759,7 +763,7 @@ function currentLesson() {
       if (state.solvedToday && (state.workDoneToday ?? 1) === 1) return "score";
       if (mission?.id === MISSIONS[0].id && !state.solvedToday) {
         if (taskIsOpen(state)) return "time";
-        if (state.remaining >= codingCost(state, mission)) return "estimate";
+        if (state.remaining >= codingCost(state, mission)) return hasFixedTime(state) ? "fixedTime" : "estimate";
       }
       if (mission?.fundamentals && taskIsOpen(state)) return "practice";
     }
@@ -917,9 +921,10 @@ function renderChoices() {
   const breakdown = $("work-result-cost");
   breakdown.classList.toggle("hidden", !showResult || result?.base == null);
   if (showResult) {
-    $("work-result-summary").textContent = `속도 평판 +${result.speedBonus} · ${formatMinutes(result.spent)} 차감 · ${formatMinutes(result.remaining ?? state.remaining)} 남음`;
+    const speedScore = result.speedBonus < 0 ? `−${-result.speedBonus}` : `+${result.speedBonus}`;
+    $("work-result-summary").textContent = `속도 평판 ${speedScore} · ${formatMinutes(result.spent)} 차감 · ${formatMinutes(result.remaining ?? state.remaining)} 남음`;
     $("work-result-elapsed").textContent = result.elapsed == null ? "—" : formatSeconds(result.elapsed);
-    $("work-result-bonus").textContent = `+${result.speedBonus}`;
+    $("work-result-bonus").textContent = speedScore;
     $("work-result-spent").textContent = formatMinutes(result.spent);
     $("work-result-remaining").textContent = formatMinutes(result.remaining ?? state.remaining);
     if (result.base != null) breakdown.textContent =
@@ -1000,7 +1005,7 @@ function renderCoding() {
   $("submit-status").textContent = busy
     ? `${LANGUAGES[state.language ?? "python"].name} 실행 중이에요. 결과가 나올 때까지 기다려 주세요.`
     : missing > 0 ? `업무 시간이 부족해요. 남은 시간 ${formatMinutes(state.remaining)} · 제출에 ${formatMinutes(cost)} 필요 · ${formatMinutes(missing)} 부족. ${followup}`
-    : firstTask ? `타이머 절반 뒤 기본 제출 시간 증가 · 약속 초과 시 ${formatMinutes(SURVIVAL.timer.timeoutMinutes)} 추가. 남은 업무 시간이 충분하면 초과 후에도 제출할 수 있어요.` : "";
+    : firstTask ? `타이머 절반 뒤 기본 제출 시간 증가 · 시간 초과 시 ${formatMinutes(SURVIVAL.timer.timeoutMinutes)} 추가. 남은 업무 시간이 충분하면 초과 후에도 제출할 수 있어요.` : "";
   const nextButton = $("submit-next");
   nextButton.classList.toggle("hidden", !next || busy);
   nextButton.textContent = next?.id === "prepare" ? `사전 조사 · ${formatMinutes(Math.min(state.cost, state.remaining))}` : next?.label ?? "";
@@ -1115,7 +1120,7 @@ function renderOffice(focus = false, { reaction } = {}) {
     bossSay(hasSurvival(state) ? (state.deliverySubmitted ? officeCopy("satDelivered") :
       officeCopy("satLunch")) : officeCopy("satLeaveOld"));
   } else if (hasSurvival(state) && !state.task && !state.solvedToday && isCoding(state.phase) && currentMission(state)) {
-    bossSay(officeCopy("estimate"));
+    bossSay(hasFixedTime(state) ? "업무 내용을 확인하고 시작해." : officeCopy("estimate"));
   } else if (scene) {
     playOfficeScene(scene);
   } else if (state.phase === "arrive") {
@@ -1561,7 +1566,7 @@ function clockReaction(firstUse) {
     return officeCopy("clockFirstReady");
   }
   if (state.phase === "morning" && state.activeWork === OPENING_WORK && !state.solvedToday && !taskIsOpen(state)) {
-    return officeCopy("clockFirstEstimate");
+    return hasFixedTime(state) ? "첫인사 한 줄 출력하는 일이야. 준비되면 열어 봐." : officeCopy("clockFirstEstimate");
   }
   return firstUse ? officeCopy("clockFirstAtWork") : clockLine();
 }

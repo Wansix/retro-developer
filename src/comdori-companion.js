@@ -67,7 +67,7 @@ export function mountOfficeCompanion({ getState, getShift, survival, paused, onC
     stop();
     if (!visible) return;
     mountedState = state;
-    const last = state.last?.event === "lesson:estimate" ? null : state.last;
+    const last = ["lesson:estimate", "lesson:fixedTime"].includes(state.last?.event) ? null : state.last;
     text.textContent = last?.text ?? dialogueText("companion.standby", COMDORI_STANDBY);
     setEvent(last?.event);
     const inLesson = panel.dataset.event.startsWith("lesson:");

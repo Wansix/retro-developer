@@ -4,7 +4,7 @@ import { DEBUG_PASS_MOVE, act, canSubmit, codingCost, currentMission, deferWork,
 import { firstDayReportSummary, hasAfternoonWork, nextAssignment } from "../src/office.js";
 import { MINE_BREAK_COST, MINE_WARNING_SECONDS, mineNeighbors } from "../src/mines.js";
 import { gradeWork, makeWork, WORK_TYPES, workOrder } from "../src/work-missions.js";
-import { SATURDAY_SHIFT_RULESET, formatDate, LANGUAGE_ASSIGNMENT_RULESET, OFFICE_CLOCK_RULESET, PROBLEM_BANK_RULESET, SHORT_PROJECT_RULESET, WORK_CONTENT_RULESET } from "../src/records-schema.js";
+import { OPTIONAL_WORK_RULESET, SATURDAY_SHIFT_RULESET, formatDate, LANGUAGE_ASSIGNMENT_RULESET, OFFICE_CLOCK_RULESET, PROBLEM_BANK_RULESET, SHORT_PROJECT_RULESET, WORK_CONTENT_RULESET } from "../src/records-schema.js";
 import { DEPLOYMENT_WORK, PROJECT_GOAL, nextProjectWork, projectReady } from "../src/project-work.js";
 import { stressPenalty, SURVIVAL, WORK_FOLLOWUP_RULESET } from "../src/survival.js";
 import { LANGUAGES, assignedLanguage } from "../src/office-languages.js";
@@ -405,7 +405,7 @@ test("first-day promise cards show the same real countdown that starts after a c
   const reputation = [3, 0, -3, 0];
   for (const mode of ["assembly", "real_coding"]) {
     for (const relaxed of [false, true]) {
-      const run = newRun(3, undefined, undefined, mode);
+      const run = newRun(3, undefined, OPTIONAL_WORK_RULESET, mode);
       if (relaxed) assert.ok(enableRelaxed(run));
       step(run, "stack-none", "arrive");
       const limits = relaxed ? ["01:20", "02:00", "03:00", "02:20"] : ["00:40", "01:00", "01:30", "01:10"];
@@ -428,6 +428,27 @@ test("first-day promise cards show the same real countdown that starts after a c
           assert.equal(codingCost(accepted), 33);
           assert.ok(canSubmit(accepted));
         }
+      }
+    }
+  }
+});
+
+test("new tasks offer one preset limit and grade the deadline boundary", () => {
+  for (const mode of ["assembly", "real_coding"]) {
+    for (const relaxed of [false, true]) {
+      const run = newRun(3, undefined, undefined, mode);
+      if (relaxed) enableRelaxed(run);
+      step(run, "stack-none", "arrive");
+      assert.deepEqual(options(run).map(action => action.label), ["업무 열기"]);
+      assert.match(options(run)[0].detail, relaxed ? /02:00/ : /01:00/);
+      assert.equal(act(run, "promise-short"), false);
+      step(run, "promise-standard");
+      for (const [offset, expected] of [[-1, 1], [0, 0], [1, -3]]) {
+        const attempt = structuredClone(run);
+        assert.ok(recordTaskTime(attempt, attempt.task.limit + offset));
+        assert.ok(submitSolution(attempt));
+        assert.equal(attempt.workResult.speedBonus, expected);
+        assert.deepEqual(normalizeCheckpoint({ state: attempt }).state.workResult, attempt.workResult);
       }
     }
   }
@@ -486,7 +507,7 @@ test("active elapsed time grades the same promise once, including relaxed and re
     assert.deepEqual(run, completed);
     results.push([run.workResult.elapsed, run.workResult.speedBonus, run.workResult.spent, run.score - before]);
   }
-  assert.deepEqual(results, [[5, 5, 13, 19], [40, 2, 22, 16], [61, 0, 41, 14]]);
+  assert.deepEqual(results, [[5, 5, 13, 19], [40, 2, 22, 16], [61, -3, 41, 11]]);
 
   const relaxed = start(true);
   assert.ok(recordTaskTime(relaxed, 10));

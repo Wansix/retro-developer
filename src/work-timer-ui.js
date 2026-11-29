@@ -42,12 +42,12 @@ export function mountWorkTimer({ getState, isActive, isPaused, researching, save
     const left = task.limit + task.burstBonus - task.elapsed;
     const nextUrgency = left < 0 ? "exceeded" : left <= 15 ? "soon" : "";
     if (nextUrgency !== urgency && nextUrgency) {
-      $("task-alert").textContent = nextUrgency === "exceeded" ? "약속한 시간을 넘겼습니다." : "약속까지 15초 남았습니다.";
+      $("task-alert").textContent = nextUrgency === "exceeded" ? "제한 시간을 넘겼습니다." : "15초 남았습니다.";
       if (effects.checked) playDeadlineCue(nextUrgency);
     }
     urgency = nextUrgency;
     clock.dataset.urgency = urgency;
-    $("task-clock-label").textContent = paused ? "일시 정지" : left < 0 ? "초과" : "약속까지";
+    $("task-clock-label").textContent = paused ? "일시 정지" : left < 0 ? "초과" : "남은 시간";
     $("task-countdown").textContent = formatSeconds(Math.abs(left));
   }
 

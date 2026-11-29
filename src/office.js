@@ -6,7 +6,7 @@ import { SCRUM_REPORTS, beginScrumDay, finishScrumDay, finishScrumRun, handleScr
 import { makeWork, gradeWork, optionalWorkOrder, problemBankWorkOrder, shortWorkOrder, workOrder, WORK_TYPES } from "./work-missions.js";
 import { applyLeisure, award, canOpenLeisure, initLeisure } from "./mines.js";
 import { DEPLOYMENT_WORK, OPENING_WORK, PROJECT_GOAL, nextProjectWork, projectReady, projectWorkDeck } from "./project-work.js";
-import { beginTask, daysUntilDelivery, hasSurvival, hasWorkFollowup, lowHealthStress, SHIFT_STORIES, SURVIVAL, taskCost, taskCostBeforeSpeed, taskLimitSeconds, taskOverdue, taskSpeedBonus, timePromises } from "./survival.js";
+import { beginTask, daysUntilDelivery, hasFixedTime, LATE_SUBMISSION_PENALTY, hasSurvival, hasWorkFollowup, lowHealthStress, SHIFT_STORIES, SURVIVAL, taskCost, taskCostBeforeSpeed, taskLimitSeconds, taskOverdue, taskSpeedBonus, timePromises } from "./survival.js";
 import { INTERNET_ALERTS, internetItem, internetQuote } from "./intranet-feed.js";
 import { assignedLanguage, LANGUAGES } from "./office-languages.js";
 
@@ -530,7 +530,8 @@ function completeWork(s, mission, move) {
   const focused = minutes < normalMinutes;
   const speedy = timed && task && !task.missed && task.elapsed <= (task.limit + task.burstBonus) / 2;
   const overdue = timed && task && taskOverdue(task);
-  const speedBonus = hasWorkFollowup(s) ? (task ? taskSpeedBonus(task) : 0) : speedy ? 6 : 0;
+  let speedBonus = hasWorkFollowup(s) ? (task ? taskSpeedBonus(task, s) : 0) : speedy ? 6 : 0;
+  if (hasFixedTime(s) && task?.missed) speedBonus = -LATE_SUBMISSION_PENALTY;
   if (timed) {
     if (speedy) s.stats.fastJobs++;
     if (s.ruleset >= MODE_RULESET && mission.type === "code" && task && move !== DEBUG_PASS_MOVE) {
@@ -1007,6 +1008,11 @@ function survivalWorkOptions(s) {
       isHalfDay(s) ? "정오 퇴근 준비" : s.phase === "morning" ? "점심시간으로" : "진행 상황 보고",
       morningDone ? `${officeTime(s, "lunch")} 점심 시작${skipTime}` : "");
   if (mission && !s.solvedToday && !s.task && budget >= codingCost(s)) {
+    if (hasFixedTime(s)) {
+      const standard = timePromises(s, mission)[1];
+      const seconds = taskLimitSeconds(s, mission, standard) * (s.burst.remaining ? 2 : 1);
+      return [choice(standard.id, "업무 열기", `제한 시간 ${formatSeconds(seconds)} · 빠른 제출 평판 +1~6 · 초과 제출 −${LATE_SUBMISSION_PENALTY}`)];
+    }
     const firstDay = isTutorial(s);
     return timePromises(s, mission).map(promise => {
       const { id, minutes, reputation, inspection } = promise;
@@ -1220,7 +1226,7 @@ export function act(s, id) {
         change(s, { score: promise.reputation });
         beginTask(s, mission, promise);
         if (s.burst.remaining) s.task.burstBonus = s.task.limit;
-        s.effects = [`김 과장과 ${formatMinutes(promise.minutes)} 일정을 잡았다.`];
+        s.effects = hasFixedTime(s) ? [] : [`김 과장과 ${formatMinutes(promise.minutes)} 일정을 잡았다.`];
       } else if (id === "scope-agreement") {
         change(s, { scope: -1, meeting: SURVIVAL.scopeMeeting, stress: -5 });
         s.stats.negotiations++;
