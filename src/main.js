@@ -1118,7 +1118,7 @@ function submitChallenge(answer) {
   if (state.phase !== phase) return renderOffice(true);
   if (result.passed) {
     renderOffice(true);
-    if (!isTutorial(state)) bossSay(officeCopy("puzzlePassed"));
+    if (!(hasFixedTime(state) && state.workResult) && !isTutorial(state)) bossSay(officeCopy("puzzlePassed"));
   } else {
     $("challenge-feedback").textContent = `검수 실패 · 업무 시간 ${result.minutes}분 사용. ${guidedWork() && completedLessons(state) < 2 ? "인터넷 검색에서 업무 자료를 확인할 수 있어요." : "이 대리의 힌트를 참고해 다시 해 보세요."}`;
     hud();
@@ -1168,6 +1168,18 @@ function renderOffice(focus = false, { reaction } = {}) {
     $(target).focus({ preventScroll: true });
   }
   showVitalsLesson();
+  const lastMove = state.moves.at(-1);
+  if (hasFixedTime(state) && state.workResult && isCoding(state.phase) && (lastMove === "solve" || lastMove?.[0] === "work")) {
+    const count = completedLessons(state);
+    const bonus = state.workResult.speedBonus;
+    let line;
+    if (bonus < 0) line = "workLate";
+    else if (count === 1 && lastMove === "solve" && isTutorial(state)) line = bonus >= 3 ? "firstFast" : "firstPassedOnTime";
+    else if (bonus >= 3) line = count % 2 ? "workFastA" : "workFastB";
+    else line = count % 2 ? "workOnTimeA" : "workOnTimeB";
+    bossSay(officeCopy(line));
+    return;
+  }
   if (reaction) {
     react(reaction);
     return;
