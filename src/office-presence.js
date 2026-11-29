@@ -1,8 +1,6 @@
 import { dialogueText } from "./dialogue-overrides.js";
 
 export const PRESENCE_LINES = {
-  mobile: "신입, 누가 휴대폰으로 개발하래?",
-  mobileWork: "업무 시간에 누가 폰 보래? 아, 검수 중이라고? 화면이 너무 작아서 몰랐네.",
   tab: "자네, 아까 다른 창으로 갔던데. 찾아보던 건 해결됐어?",
   window: "볼일은 다 봤나? 이쪽은 아까 화면 그대로야.",
   pointer: "신입, 어디 가나? 작업 창은 열어 둬.",
@@ -22,7 +20,6 @@ function isDevToolsShortcut(event) {
 
 // Signals are processed locally. The run only stores which lines have already played.
 export function mountOfficePresence({ editor, active, available, read, save, boss, companion }) {
-  const mobile = matchMedia("(hover: none) and (pointer: coarse)");
   let lastInput = Date.now();
   let lastLine = 0;
   let away = null;
@@ -34,7 +31,6 @@ export function mountOfficePresence({ editor, active, available, read, save, bos
     if (!active() || !available() || document.hidden || Date.now() - lastLine < 65000 || read().includes(kind)) return false;
     const said = PRESENCE_LINES[kind] ? (boss(dialogueText("presence." + kind, PRESENCE_LINES[kind])), true) : companion(kind);
     if (!said) return false;
-    if (kind === "mobile" || kind === "mobileWork") companion("mobileDevice");
     lastLine = Date.now();
     save(kind);
     return true;
@@ -96,7 +92,7 @@ export function mountOfficePresence({ editor, active, available, read, save, bos
     }
     if (clockPending && available() && Date.now() - lastInput >= 2500) {
       const now = new Date();
-      const kind = now.getHours() < 5 ? "lateLocal" : mobile.matches ? "mobile" : null;
+      const kind = now.getHours() < 5 ? "lateLocal" : null;
       clockPending = !!kind && !read().includes(kind) && !say(kind);
       if (kind) return;
     }
@@ -113,9 +109,6 @@ export function mountOfficePresence({ editor, active, available, read, save, bos
       lastLine = 0;
       clockPending = true;
     },
-    work() {
-      input();
-      if (mobile.matches) say("mobileWork");
-    },
+    work: input,
   };
 }
