@@ -239,7 +239,7 @@ function syncLessonControls() {
     return;
   }
   $("lesson-next").classList.remove("hidden");
-  $("lesson-next-label").textContent = companionState.last.event === "lesson:time" ? "다음 설명" : "풀이 시작";
+  $("lesson-next-label").textContent = "풀이 시작";
 }
 
 const taskTimer = mountWorkTimer({
@@ -285,12 +285,6 @@ const companion = mountOfficeCompanion({
   onChange: checkpoint,
   onLessonNext() {
     if (readingFirstLesson()) {
-      if (companionState.last.event === "lesson:time") {
-        companion.teach("input");
-        syncLessonControls();
-        $("lesson-next").focus();
-        return;
-      }
       companionState.seen.push("lesson:started");
       companionState.last = null;
       companion.teach(null);
