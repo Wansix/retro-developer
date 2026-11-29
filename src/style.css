@@ -1751,7 +1751,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .work-result-details summary::before { content: '▸'; margin-inline-end: .35rem; }
 .work-result-details[open] summary::before { content: '▾'; }
 @media (min-width: 741px) {
-  #coding-panel:not(.internet-open) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  #work-panel:has(#coding-panel:not(.hidden):not(.internet-open)) { overflow-y: auto; overscroll-behavior: contain; }
+  #work-panel:has(#coding-panel:not(.hidden):not(.internet-open)) > * { flex-shrink: 0; }
+  #coding-panel:not(.internet-open) { flex: 0 0 auto; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; }
+  #coding-panel:not(.internet-open) .editor-shell { flex: 0 0 14rem; }
   #coding-panel:not(.internet-open) #mission-panel { max-height: 35vh; }
   #work-challenge { flex: 0 1 auto; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; }
   #work-challenge header, #challenge-board, .challenge-footer { grid-column: 1; grid-row: auto; }
