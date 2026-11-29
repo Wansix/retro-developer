@@ -1742,8 +1742,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 /* 코드와 짧은 문제는 내용에 맞추고, 작은 화면은 작업 영역에서 이어 읽는다. */
 #editor, .editor-highlight { font-size: 1rem; line-height: 1.5; }
 .assembly-fixed, .assembly-piece { font-size: 1rem; line-height: 1.45; }
-.assembly-fixed, .assembly-piece { white-space: pre; overflow-wrap: normal; overflow-x: auto; max-width: 100%; }
-.assembly-piece { min-width: 0; }
+.assembly-fixed { white-space: pre; overflow-wrap: normal; overflow-x: auto; max-width: 100%; }
+.assembly-piece { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .assembly-key { min-height: 44px; }
 .promise-real-time { font-weight: 700; }
 #work-result-summary { margin: .25rem 0; font-weight: 700; line-height: 1.4; }
