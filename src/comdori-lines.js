@@ -174,6 +174,7 @@ export const COMDORI_LINES = {
 };
 
 export const SURVIVAL_TUTORIAL_LINES = {
+    readProblem: "첫 문제는 Hello, World!를 화면에 출력하는 일이에요. 문장을 읽었으면 ‘풀이 시작’을 눌러 보세요.",
     firstAssembly: "‘풀이 시작’을 누르고 코드 조각을 골라 보세요. ‘코드 실행’으로 Hello, World!가 나오면 ‘업무 제출’을 누르세요.",
     firstEditor: "‘풀이 시작’을 누르고 편집기에 첫인사를 출력하는 코드를 써 보세요. ‘코드 실행’으로 Hello, World!가 나오면 ‘업무 제출’을 누르세요.",
     fixedTime: "‘업무 열기’를 누르면 첫 문제 설명이 나와요. 설명을 읽는 동안 타이머는 멈춰 있어요.",

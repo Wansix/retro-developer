@@ -8,19 +8,19 @@ import { DEPARTMENTS, ENDINGS, EPILOGUE } from "./office-content.js";
 import { CAST_NAMES, editedScene, officeScene } from "./office-scenes.js";
 import {
   CLEANUP_MINUTES, CODE_DELEGATION, CODE_REVIEW_MINUTES, DEBUG_PASS_MOVE, PHASES, RELATION_NAMES, act, canDelegateCode, canPlayMines, canReviewCode,
-  canSubmit, codingCost, currentMission, delegateCodeWork, failCodeSubmission, failPracticeRun, firstDayReportSummary, hasDirectAssignments,
+  completedLessons, canSubmit, codingCost, currentMission, delegateCodeWork, failCodeSubmission, failPracticeRun, firstDayReportSummary, hasDirectAssignments,
   hasAfternoonWork, hasChainedWork, hasLanguageAssignment, hasOfficeClock, hasOptionalWork, hasProblemBank, hasSaturdayShift, hasShortProject, hasWorkContent, isCoding, isFriday, isHalfDay, isTutorial, missionCount,
   markMobileFinish, missionNotice, needsAssignment, newRun, nextAssignment, officeTime, options, passWorkForDebug, projectDay, recordFor, recordPaste, requestCodeReview,
   submitSolution, submitSpecialWork, deferWork, enableRelaxed, taskIsOpen, useBurst, useInternet,
 } from "./office.js";
-import { WORK_TYPES, workResultRows } from "./work-missions.js";
+import { makeWork, WORK_TYPES, workResultRows } from "./work-missions.js";
 import { buildWorkBoard } from "./work-ui.js";
 import { mountMinesWindow } from "./mines-ui.js";
 import { mountIntranet } from "./intranet-ui.js";
 
 import { newCompanionState } from "./comdori-commentary.js";
 import { mountOfficeCompanion } from "./comdori-companion.js";
-import { FIRST_RULESET, METRICS, RULESET, PROJECT_WORKDAYS, TOTAL_DAYS, formatDate, formatMetric, formatMinutes, formatSeconds, internetRecordRows } from "./records-schema.js";
+import { GUIDED_WORK_RULESET, FIRST_RULESET, METRICS, RULESET, PROJECT_WORKDAYS, TOTAL_DAYS, formatDate, formatMetric, formatMinutes, formatSeconds, internetRecordRows } from "./records-schema.js";
 import { SCRUM_REPORTS } from "./scrum.js";
 import { initRecords, openRecords, syncRecord } from "./records.js";
 import { dialogueLine, initDialogueSound, playDeadlineCue, playFootsteps, typeDialogue } from "./dialogue.js";
@@ -219,13 +219,21 @@ function checkpoint() {
 }
 
 const assembly = mountAssembly(order => {
+  resetFirstRun();
   assemblyDraft = { id: currentMission(state).id, order };
   checkpoint();
   renderCoding();
 });
 
 const inOffice = () => $("screen-office").classList.contains("active");
+function resetFirstRun() {
+  if (firstGuidedProblem()) companionState.seen = companionState.seen.filter(id => id !== "first-run:passed");
+}
+function guidedWork() { return state?.ruleset >= GUIDED_WORK_RULESET; }
+function firstGuidedProblem() { return guidedWork() && state.activeWork === OPENING_WORK && !completedLessons(state); }
+
 function readingFirstLesson() {
+  if (firstGuidedProblem() && state.task) return !companionState.seen.includes("lesson:started");
   return !!state?.task && currentLesson() === "time" && hasSurvival(state) &&
     !companionState.seen.includes("lesson:started") &&
     ["lesson:time", "lesson:input"].includes(companionState.last?.event);
@@ -233,7 +241,7 @@ function readingFirstLesson() {
 
 function syncLessonControls() {
   const reading = readingFirstLesson();
-  $("coding-panel").inert = reading;
+  $("coding-panel").inert = reading && !guidedWork();
   if (!reading) {
     $("lesson-next-label").textContent = playMode(state) === "assembly" ? "다음 · 코드 조립" : "다음 · 코드 입력";
     return;
@@ -289,6 +297,7 @@ const companion = mountOfficeCompanion({
       companionState.last = null;
       companion.teach(null);
       syncLessonControls();
+      renderCoding();
       checkpoint();
       taskTimer.sync();
     } else {
@@ -943,7 +952,13 @@ function renderChoices() {
 function renderCodingSupport(mission) {
   const fromBank = !!mission.fromBank;
   const reviewed = fromBank && state.reviewedProblem === mission.id;
-  $("coworker-help-open").classList.toggle("hidden", !hasProblemBank(state));
+  const count = completedLessons(state);
+  $("reopen-lee-material").classList.toggle("hidden", guidedWork() || !state.hint || state.activeWork !== OPENING_WORK);
+  $("internet-toggle").classList.toggle("hidden", guidedWork() && count < 1);
+  $("coworker-help-open").classList.toggle("hidden", !hasProblemBank(state) || (guidedWork() && count < 2));
+  $("coworker-reference").classList.toggle("hidden", !guidedWork());
+  $("coworker-reference").textContent = mission.hint ?? mission.requirement;
+  $("coworker-help-open").textContent = guidedWork() && companionState.seen.includes("help:" + mission.id) ? "이 대리 자료 다시 보기" : "이 대리 도움";
   $("coworker-help-open").disabled = busy;
   $("mission-review-code").classList.toggle("hidden", !fromBank || reviewed);
   $("mission-review-code").disabled = busy || !canReviewCode(state);
@@ -960,7 +975,8 @@ function renderCoding() {
   const mission = currentMission(state);
   const visible = taskIsOpen(state) && isCoding(state.phase) && mission && (!mission.type || mission.type === "code") && !state.solvedToday;
   $("coding-panel").classList.toggle("hidden", !visible);
-  intranet.sync(!!visible);
+  const challengeSearch = guidedWork() && completedLessons(state) >= 1 && taskIsOpen(state) && isCoding(state.phase) && mission && !state.solvedToday;
+  intranet.sync(!!visible || !!challengeSearch);
   if ((!visible || shownMission !== mission.id) && coworkerHelp.matches(":popover-open")) coworkerHelp.hidePopover();
   if (!visible) {
     clearTimeout(idle);
@@ -1023,7 +1039,28 @@ function renderCoding() {
   $("btn-run").disabled = busy || needsPieces;
   editor.disabled = busy || assembling;
   assembly.setBusy(busy);
+  renderGuidedSteps(mission, assembling);
   resetIdle();
+}
+
+function toolTip(count) {
+  if (count === 1) return "컴돌이 · 막힐 때는 ‘인터넷 검색’으로 이 업무의 자료를 찾아보세요.";
+  if (count === 2) return "컴돌이 · 이번에는 이 대리에게도 물어볼 수 있어요. 읽은 도움말은 다시 열 수 있어요.";
+  return "";
+}
+
+function renderGuidedSteps(mission, assembling) {
+  let step = "";
+  let tip = "";
+  if (firstGuidedProblem()) {
+    const entered = assembling ? assembly.order().length > 0 : editor.value.trim() && editor.value !== mission.starter;
+    step = readingFirstLesson() ? "read" : !entered ? "answer" : companionState.seen.includes("first-run:passed") ? "submit" : "run";
+    tip = {read: "", answer: assembling ? "컴돌이 · 출력할 문장과 똑같은 코드 조각을 고르세요." : "컴돌이 · 편집기에 첫인사를 출력하는 코드를 써 보세요.",
+      run: "컴돌이 · ‘코드 실행’을 눌러 어떤 문장이 나오는지 확인하세요.", submit: "컴돌이 · 출력이 맞았어요. ‘업무 제출’을 누르세요."}[step];
+  } else if (guidedWork()) tip = toolTip(completedLessons(state));
+  $("coding-panel").dataset.guideStep = step;
+  if ($("code-step-tip").textContent !== tip) $("code-step-tip").textContent = tip;
+  $("code-step-tip").classList.toggle("hidden", !tip);
 }
 
 function renderWorkChallenge() {
@@ -1031,6 +1068,13 @@ function renderWorkChallenge() {
   const visible = taskIsOpen(state) && isCoding(state.phase) && mission?.type && mission.type !== "code" && !state.solvedToday;
   $("work-challenge").classList.toggle("hidden", !visible);
   if (!visible) return;
+  const count = completedLessons(state);
+  $("challenge-search").classList.toggle("hidden", !guidedWork() || count < 1);
+  $("challenge-help-open").classList.toggle("hidden", guidedWork() && count < 2);
+  $("challenge-help-open").textContent = !guidedWork() ? "힌트" : companionState.seen.includes("help:" + mission.id) ? "이 대리 자료 다시 보기" : "이 대리 도움";
+  const tip = guidedWork() ? toolTip(count) : "";
+  if ($("challenge-tool-tip").textContent !== tip) $("challenge-tool-tip").textContent = tip;
+  $("challenge-tool-tip").classList.toggle("hidden", !$("challenge-tool-tip").textContent);
   if (shownChallenge !== mission.id) {
     shownChallenge = mission.id;
     $("challenge-type").textContent = WORK_TYPES[mission.type];
@@ -1076,7 +1120,7 @@ function submitChallenge(answer) {
     renderOffice(true);
     if (!isTutorial(state)) bossSay(officeCopy("puzzlePassed"));
   } else {
-    $("challenge-feedback").textContent = `검수 실패 · 업무 시간 ${result.minutes}분 사용. 이 대리의 힌트를 참고해 다시 해 보세요.`;
+    $("challenge-feedback").textContent = `검수 실패 · 업무 시간 ${result.minutes}분 사용. ${guidedWork() && completedLessons(state) < 2 ? "인터넷 검색에서 업무 자료를 확인할 수 있어요." : "이 대리의 힌트를 참고해 다시 해 보세요."}`;
     hud();
     renderChoices();
     renderWorkChallenge();
@@ -1100,8 +1144,16 @@ function renderOffice(focus = false, { reaction } = {}) {
   $("screen-office").classList.toggle("office-active-work", !!activePane);
   minesWindow.sync();
   const topic = currentLesson();
-  const openingInstructions = stagedVitals(state) && topic === "time";
-  companion.teach(topic, openingInstructions ? (playMode(state) === "assembly" ? "firstAssembly" : "firstEditor") : topic);
+  // A transferred save retains lesson history but drops the last spoken line.
+  if (readingFirstLesson() && guidedWork() && companionState.last?.event !== "lesson:time") {
+    companionState.seen = companionState.seen.filter(id => id !== "lesson:time");
+  }
+  let copyTopic = topic;
+  if (stagedVitals(state) && topic === "time") {
+    copyTopic = playMode(state) === "assembly" ? "firstAssembly" : "firstEditor";
+    if (guidedWork()) copyTopic = "readProblem";
+  }
+  companion.teach(topic, copyTopic);
   syncLessonControls();
   taskTimer.sync();
   checkpoint();
@@ -1361,10 +1413,14 @@ async function handleCode(submit) {
     renderOffice(true, { reaction: state.scope > 0 && state.phase === "morning" ? "success" : null });
     companion.emit(internetComment ? "web-solved" : "success");
   } else {
+    if (!submit && result.passed && firstGuidedProblem() && !companionState.seen.includes("first-run:passed")) {
+      companionState.seen.push("first-run:passed");
+      checkpoint();
+    }
     renderChoices();
     renderCoding();
     minesWindow.sync();
-    if (!submit && result.passed && isTutorial(state) && mission.id === MISSIONS[0].id) companion.teach("submit");
+    if (!firstGuidedProblem() && !submit && result.passed && isTutorial(state) && mission.id === MISSIONS[0].id) companion.teach("submit");
     if (wrongRun) {
       const lines = dialoguePool("boss.wrongRun", WRONG_RUN_LINES);
       bossSay(lines[wrongRunComments++ % lines.length]);
@@ -1395,7 +1451,9 @@ editor.addEventListener("beforeinput", (event) => {
   if (["insertFromPaste", "insertFromPasteAsQuotation", "insertFromDrop"].includes(event.inputType)) blockInsertion(event);
 });
 editor.addEventListener("input", () => {
+  resetFirstRun();
   draft = { id: currentMission(state).id, code: editor.value };
+  if (firstGuidedProblem()) renderGuidedSteps(currentMission(state), false);
   if (state.burst?.remaining && $("burst-effects").checked) playDeadlineCue("typing");
   checkpoint();
   resetIdle();
@@ -1665,7 +1723,37 @@ $("mission-delegate").onclick = () => {
   assemblyDraft = null;
   renderOffice(true);
 };
+function renderHelpHistory(container) {
+  const list = container.querySelector("ul");
+  list.replaceChildren();
+  for (const work of [...state.workOrder, ...(state.finishedOptionalWork ?? [])]) {
+    const mission = makeWork(work, state.seed, state.language);
+    if (!mission || mission.id === currentMission(state)?.id || !companionState.seen.includes("help:" + mission.id)) continue;
+    const entry = document.createElement("li");
+    entry.textContent = mission.title + " · " + (mission.hint ?? mission.requirement);
+    list.append(entry);
+  }
+  container.open = false;
+  container.classList.toggle("hidden", !list.childElementCount);
+}
+
+function rememberHelp() {
+  if (!guidedWork()) return;
+  const key = "help:" + currentMission(state).id;
+  if (!companionState.seen.includes(key)) companionState.seen.push(key);
+  checkpoint();
+}
+$("challenge-search").onclick = () => intranet.reopen();
+$("reopen-lee-material").onclick = () => intranet.reopen();
+$("coworker-help-open").addEventListener("click", () => {
+  rememberHelp();
+  if (guidedWork()) renderHelpHistory($("coworker-history"));
+  renderCodingSupport(currentMission(state));
+});
 $("challenge-help-open").onclick = () => {
+  rememberHelp();
+  if (guidedWork()) renderHelpHistory($("challenge-history"));
+  renderWorkChallenge();
   $("challenge-help").showModal();
   resetIdle();
 };

@@ -6,6 +6,7 @@ import { dialogueLine } from "./dialogue.js";
 const newDelay = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
 const LESSON_TARGETS = {
   time: "#hud-time-item",
+  readProblem: "#mission-panel",
   input: ".editor-shell:not(.hidden), #code-assembly:not(.hidden)",
   submit: "#btn-submit",
   score: ".hud-item:has(> #hud-progress), .hud-item:has(> #hud-score)",
@@ -144,7 +145,7 @@ export function mountOfficeCompanion({ getState, getShift, survival, paused, onC
     const id = "lesson:" + topic;
     if (state.seen.includes(id)) return;
     place(true);
-    highlight(topic);
+    highlight(copyTopic === "readProblem" ? copyTopic : topic);
     state.seen.push(id);
     state.pending = state.pending.filter(({ event }) => !["coding", "idle", "success"].includes(event));
     const currentRules = survival() && Object.hasOwn(SURVIVAL_TUTORIAL_LINES, copyTopic);

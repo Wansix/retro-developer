@@ -263,10 +263,12 @@
             <h2 id="challenge-title" tabindex="-1"></h2>
             <p id="challenge-brief"></p>
           </header>
+          <p id="challenge-tool-tip" class="hidden"></p>
           <div id="challenge-board"></div>
           <footer class="challenge-footer">
             <div class="actions">
               <button id="challenge-submit" class="btn primary" type="button">업무 제출</button>
+              <button id="challenge-search" class="btn hidden" type="button" aria-controls="desk-internet">인터넷 검색</button>
               <button id="challenge-help-open" class="btn" type="button">힌트</button>
               <button id="challenge-debug-pass" class="btn debug-pass hidden" type="button">디버그 성공</button>
               <button id="challenge-next" class="btn hidden" type="button"></button>
@@ -283,10 +285,12 @@
             <p id="mission-req" class="req"></p>
             <p class="expect">기대 결과 <code id="mission-expected"></code></p>
           </div>
+          <p id="code-step-tip" class="hidden" role="status"></p>
           <div class="coding-terminal">
             <div class="editor-head">
               <label id="editor-file" for="editor"></label>
               <span id="paste-warning" class="warn" role="status"></span>
+              <button id="reopen-lee-material" class="act-btn hidden" type="button">이 대리 자료 다시 보기</button>
               <button id="internet-toggle" class="act-btn" type="button" aria-expanded="false" aria-controls="desk-internet">인터넷 검색</button>
               <button id="coworker-help-open" class="act-btn hidden" type="button" popovertarget="coworker-help">이 대리 도움</button>
             </div>
@@ -393,6 +397,8 @@
         <h2 id="coworker-help-title">이 대리 도움</h2>
         <button class="btn" type="button" popovertarget="coworker-help" popovertargetaction="hide">닫기</button>
       </header>
+      <details id="coworker-history" class="hidden"><summary>전에 본 이 대리 자료</summary><ul></ul></details>
+      <p id="coworker-reference" class="hidden"></p>
       <button id="mission-review-code" class="btn hidden" type="button">이 대리에게 검토받기</button>
       <pre id="mission-solution" class="example hidden" aria-label="이 대리의 풀이 예시"></pre>
       <details id="mission-delegation-options">
@@ -404,6 +410,7 @@
     <dialog id="challenge-help" class="work-note" aria-labelledby="challenge-help-title">
       <h2 id="challenge-help-title">이 대리의 힌트</h2>
       <p id="challenge-hint"></p>
+      <details id="challenge-history" class="hidden"><summary>전에 본 이 대리 자료</summary><ul></ul></details>
       <form method="dialog"><button class="btn">업무로 돌아가기</button></form>
     </dialog>
     <dialog id="vitals-lesson" class="work-note" aria-labelledby="vitals-lesson-title">

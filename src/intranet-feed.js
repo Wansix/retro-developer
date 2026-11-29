@@ -45,7 +45,11 @@ function detours(topic) {
 }
 
 export function internetFeed(seed, mission) {
-  if (!mission || (mission.type && mission.type !== "code")) return [];
+  if (!mission) return [];
+  if (mission.type && mission.type !== "code") return [{
+    id: "work-reference", type: "board", site: "cafe", title: mission.title + " · 실무 메모",
+    author: "개발팀 자료실", date: "2006-03", useful: true, paragraphs: [mission.hint ?? mission.brief],
+  }];
   const language = mission.language ?? "python";
   const topic = missionTopics(mission)[0] ?? "코드 첫 실행";
   const salt = Array.from(mission.id).reduce((sum, ch) => (Math.imul(sum, 31) + ch.codePointAt(0)) | 0, 684);

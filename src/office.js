@@ -1,7 +1,7 @@
 import { isPlayMode, MODE_RULESET, playMode } from "./play-mode.js";
 import { ARCHITECTURE, AUTOMATION, CODE_REVIEW, DEPARTMENTS, ENDINGS, EXTRA_TICKETS, LUNCH, OFFICE_EVENTS, TICKETS } from "./office-content.js";
 import { MISSIONS } from "./missions.js";
-import { CHAINED_WORK_RULESET, DIRECT_ASSIGNMENT_RULESET, FUNDAMENTALS_RULESET, LANGUAGE_ASSIGNMENT_RULESET, OFFICE_CLOCK_RULESET, OPTIONAL_WORK_RULESET, PROBLEM_BANK_RULESET, PROJECT_WORKDAYS, RULESET, SATURDAY_SHIFT_RULESET, SCRUM_RULESET, SHORT_PROJECT_RULESET, TOTAL_DAYS, WORK_CONTENT_RULESET, calendarDayForWorkday, formatMinutes, formatSeconds, workdayForCalendarDay } from "./records-schema.js";
+import { GUIDED_WORK_RULESET, CHAINED_WORK_RULESET, DIRECT_ASSIGNMENT_RULESET, FUNDAMENTALS_RULESET, LANGUAGE_ASSIGNMENT_RULESET, OFFICE_CLOCK_RULESET, OPTIONAL_WORK_RULESET, PROBLEM_BANK_RULESET, PROJECT_WORKDAYS, RULESET, SATURDAY_SHIFT_RULESET, SCRUM_RULESET, SHORT_PROJECT_RULESET, TOTAL_DAYS, WORK_CONTENT_RULESET, calendarDayForWorkday, formatMinutes, formatSeconds, workdayForCalendarDay } from "./records-schema.js";
 import { SCRUM_REPORTS, beginScrumDay, finishScrumDay, finishScrumRun, handleScrum, initScrum, markMorningDelivery } from "./scrum.js";
 import { makeWork, gradeWork, optionalWorkOrder, problemBankWorkOrder, shortWorkOrder, workOrder, WORK_TYPES } from "./work-missions.js";
 import { applyLeisure, award, canOpenLeisure, initLeisure } from "./mines.js";
@@ -320,9 +320,14 @@ export function searchAtWork(s) {
   return true;
 }
 
+export function completedLessons(s) {
+  return Object.values(s.stats.workResults ?? {}).reduce((total, result) => total + result.success, 0);
+}
+
 export function useInternet(s, action, id) {
   const mission = currentMission(s);
-  if (!taskIsOpen(s) || !mayWork(s) || (mission.type && mission.type !== "code")) return false;
+  if (!taskIsOpen(s) || !mayWork(s)) return false;
+  if (s.ruleset >= GUIDED_WORK_RULESET ? completedLessons(s) < 1 : mission.type && mission.type !== "code") return false;
   const entry = s.web?.jobs[mission.id];
   const item = action === "open" ? null : internetItem(mission, s.seed, id);
   if (action !== "open" && (!entry?.opened || !item ||
@@ -1049,7 +1054,7 @@ function survivalWorkOptions(s) {
       [choice("midday-report", "중간 업무보고", `회의 ${formatMinutes(MIDDAY_REPORT_MINUTES)} · 완료 건수 공유`)] : []),
     ...(cleanup ? [choice("cleanup", "추가 일감 1건 정리", `시간 ${SURVIVAL.scopeMinutes}분`, budget < SURVIVAL.scopeMinutes)] : []),
     ...(cleanup && canNegotiate ? [choice("scope-agreement", "추가 일감 1건 범위 제외", "담당자 서명 · 회의 20분", budget < SURVIVAL.scopeMeeting)] : []),
-    ...(s.activeWork === OPENING_WORK && !s.hint && s.task ? [internetHelpChoice(s)] : []),
+    ...(s.ruleset < GUIDED_WORK_RULESET && s.activeWork === OPENING_WORK && !s.hint && s.task ? [internetHelpChoice(s)] : []),
     ...(coffee ? [choice("coffee", completed ? "커피 휴식" : "커피 한 잔", `시간 ${formatMinutes(COFFEE_MINUTES)} · ${coffeeVitals}${overtimeCoffee}`, budget < COFFEE_MINUTES)] : []),
   ];
   const available = hasWorkFollowup(s) ? actions : actions.slice(0, 3);

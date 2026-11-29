@@ -105,3 +105,20 @@ test("search remains optional and insufficient time does not consume minutes or 
   assert.ok(canSubmit(noResearch));
   assert.ok(submitSolution(noResearch));
 });
+
+test("guided work opens search on the second problem and preserves paid references", () => {
+  const run = newRun(3);
+  for (const move of ["stack-none", "arrive", "promise-standard"]) assert.ok(act(run, move));
+  assert.equal(useInternet(run, "open"), false);
+  assert.ok(!options(run).some(o => o.id === "tutorialHelp"));
+  assert.ok(submitSolution(run));
+  for (const move of ["nextWork", "promise-standard"]) assert.ok(act(run, move));
+  const mission = currentMission(run);
+  assert.equal(mission.type, "quiz");
+  const [note] = internetFeed(run.seed, mission);
+  assert.ok(note.paragraphs.includes(mission.hint));
+  assert.equal(useInternet(run, "open").minutes, INTERNET_COST.open);
+  assert.equal(useInternet(run, "read", note.id).minutes, INTERNET_COST.board);
+  assert.equal(useInternet(run, "open").minutes, 0);
+  assert.equal(useInternet(run, "read", note.id).minutes, 0);
+});

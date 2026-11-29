@@ -54,6 +54,9 @@ export function mountIntranet({ getUi, getRun, getMission, spend, onChange, onCo
     visible = codingVisible;
     const ui = getUi();
     const mission = visible ? getMission() : null;
+    const challenge = mission?.type && mission.type !== "code";
+    const host = challenge ? $("work-challenge") : coding;
+    if (browser.parentElement !== host) host.append(browser);
     const paid = mission && costs("open") === 0;
     if (mission && ui.workPage !== mission.id) {
       ui.workPage = mission.id;
@@ -61,7 +64,10 @@ export function mountIntranet({ getUi, getRun, getMission, spend, onChange, onCo
     }
     const open = !!(mission && ui.open && paid);
     browser.classList.toggle("hidden", !open);
-    coding.classList.toggle("internet-open", open);
+    coding.classList.toggle("internet-open", open && !challenge);
+    $("work-challenge").classList.toggle("internet-open", open && !!challenge);
+    $("challenge-search").setAttribute("aria-expanded", String(open && !!challenge));
+    if (challenge) $("challenge-search").textContent = "인터넷 검색 · " + costText(costs("open"));
     toggle.setAttribute("aria-expanded", String(open));
     if (mission) toggle.textContent = open ? "인터넷 닫기" : "인터넷 검색 · " + costText(costs("open"));
     for (const panel of codingPanels) panel.inert = open && !docked.matches;
@@ -199,7 +205,8 @@ export function mountIntranet({ getUi, getRun, getMission, spend, onChange, onCo
     if (open) {
       const fresh = costs("open") > 0;
       if (!pay("open")) {
-        $("internet-open-status").textContent = "자료 목록을 여는 데 필요한 업무 시간이 부족합니다.";
+        const status = getMission()?.type && getMission().type !== "code" ? $("challenge-status") : $("internet-open-status");
+        status.textContent = "자료 목록을 여는 데 필요한 업무 시간이 부족합니다.";
         return false;
       }
       $("internet-open-status").textContent = "";
@@ -212,7 +219,7 @@ export function mountIntranet({ getUi, getRun, getMission, spend, onChange, onCo
     sync();
     onChange();
     if (open) view.focus({ preventScroll: true });
-    else toggle.focus({ preventScroll: true });
+    else (getMission()?.type && getMission().type !== "code" ? $("challenge-search") : toggle).focus();
     return true;
   }
 
@@ -229,5 +236,5 @@ export function mountIntranet({ getUi, getRun, getMission, spend, onChange, onCo
   };
   document.addEventListener("visibilitychange", () => { if (document.hidden && lecture) lecture.stop(); });
   docked.addEventListener("change", () => sync());
-  return { sync, openHome: () => { if (setOpen(true)) go("feed"); } };
+  return { sync, reopen: () => setOpen(true), openHome: () => { if (setOpen(true)) go("feed"); } };
 }

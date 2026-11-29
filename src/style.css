@@ -1819,3 +1819,15 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 #vitals-lesson { max-width: min(24rem, 92vw); }
 #vitals-lesson p { line-height: 1.55; word-break: keep-all; }
 #stress-time-cost { font-weight: 700; }
+
+#coding-panel[data-guide-step="read"] .coding-terminal,
+#coding-panel[data-guide-step="answer"] .coding-terminal > .actions,
+#coding-panel:is([data-guide-step="answer"], [data-guide-step="run"]) #btn-submit,
+#coding-panel[data-guide-step]:not([data-guide-step=""]) #submit-time-guide,
+#coding-panel[data-guide-step]:not([data-guide-step=""]) #submit-help:has(#submit-next.hidden) { display: none; }
+#code-step-tip, #challenge-tool-tip { grid-column: 1 / -1; margin: .25rem 0; font-size: 1rem; line-height: 1.45; }
+#work-challenge.internet-open > :not(#desk-internet) { display: none; }
+#work-challenge.internet-open #desk-internet { position: static; grid-column: 1 / -1; max-height: 55dvh; }
+#coding-panel[data-guide-step="answer"] :is(#assembly-pool, .editor-shell:not(.hidden)),
+#coding-panel[data-guide-step="run"] #btn-run,
+#coding-panel[data-guide-step="submit"] #btn-submit { outline: 2px solid #788b43; outline-offset: -2px; }
