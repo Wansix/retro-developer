@@ -1772,4 +1772,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 }
 @media (max-width: 480px) and (max-height: 700px) {
   #work-panel #work-challenge:not(.hidden) #challenge-board { max-height: none; }
+  #work-panel:has(#choices.promise-choices) { overflow-y: auto; overscroll-behavior: contain; }
+  #work-panel:has(#choices.promise-choices) > * { flex-shrink: 0; }
+  #work-panel:has(#choices.promise-choices) .office-briefing { max-height: none; overflow: visible; }
+  #choices.promise-choices { max-height: none; overflow: visible; }
 }
