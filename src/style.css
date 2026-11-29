@@ -1656,6 +1656,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
   gap: .22rem;
   padding: .5rem .55rem;
   line-height: 1.35;
+  word-break: keep-all;
   overflow-wrap: anywhere;
 }
 .promise-choice .choice-label { font-weight: 700; }
@@ -1674,6 +1675,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
+#work-panel:has(#work-offer:not(.hidden)),
+#work-panel:has(#work-result:not(.hidden)) { overflow-y: auto; overscroll-behavior: contain; }
+#work-panel:has(#work-offer:not(.hidden)) > *,
+#work-panel:has(#work-result:not(.hidden)) > * { flex-shrink: 0; }
 .work-offer-title { margin: 0 0 .35rem; color: #263d1c; font-weight: 700; }
 .work-offer-times { display: flex; flex-wrap: wrap; gap: .3rem .6rem; margin-block: .35rem; }
 .work-offer-estimate, .work-offer-remaining { min-width: 0; font-weight: 700; }
@@ -1706,7 +1711,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 #choices :is(.midday-report-choice, .coffee-break-choice) :is(.choice-label, .cost) { display: block; }
 .work-offer-actions .choice-label,
 #choices :is(.midday-report-choice, .coffee-break-choice) .choice-label { font-weight: 700; }
-.work-offer-actions .cost { font-size: .82rem; line-height: 1.4; }
+.work-offer-actions .cost { color: #403820; font-size: .82rem; line-height: 1.4; }
 .work-offer-accept .cost { color: #e5f0d6; }
 @media (max-width: 740px) {
   .work-result-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
