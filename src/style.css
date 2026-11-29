@@ -1642,3 +1642,75 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .mode-card input { appearance: none; position: relative; width: 1.1rem; height: 1.1rem; border: 1px solid #a6bf96; border-radius: 2px; }
 .mode-card input:checked { background: #bbd899; color: #182314; border-color: #bbd899; }
 .mode-card input:checked::after { content: "✓"; position: absolute; inset: 0; text-align: center; font: bold .89rem/1.03rem sans-serif; }
+
+/* 견적과 업무 제안: 시간의 종류와 선택 결과를 나란히 읽는다. */
+#choices.promise-choices {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: .4rem;
+}
+#choices.promise-choices .promise-choice {
+  min-width: 0;
+  min-height: 44px;
+  justify-content: flex-start;
+  gap: .22rem;
+  padding: .5rem .55rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.promise-choice .choice-label { font-weight: 700; }
+#choices.promise-choices .cost { color: #433a24; font-size: .82rem; line-height: 1.4; }
+.promise-game-time, .promise-real-time, .promise-inspection { display: block; }
+.promise-game-time { font-weight: 700; }
+.promise-real-time { color: #304521; }
+.promise-inspection { color: #583b1b; }
+
+#work-offer.work-offer {
+  min-width: 0;
+  padding: .65rem;
+  border: 2px solid #8a7f5a;
+  background: #cfc5a2;
+  color: #2e2a1c;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.work-offer-title { margin: 0 0 .35rem; color: #263d1c; font-weight: 700; }
+.work-offer-times { display: flex; flex-wrap: wrap; gap: .3rem .6rem; margin-block: .35rem; }
+.work-offer-estimate, .work-offer-remaining { min-width: 0; font-weight: 700; }
+.work-offer-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .5rem; }
+.work-offer-actions button { flex: 1 1 9rem; min-width: 0; min-height: 44px; overflow-wrap: anywhere; }
+.work-offer-accept { background: #3a5a24; color: #f1f6e3; border-color: #9fb478 #263619 #263619 #9fb478; }
+.work-offer-accept:hover:enabled { background: #496b30; }
+.work-offer-advance { background: #b8ab84; color: #302b1c; }
+#work-result.work-result {
+  min-width: 0;
+  padding: .6rem;
+  border: 2px solid #728c52;
+  background: #25351f;
+  color: #f0f4e5;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.work-result-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .3rem;
+  margin: .35rem 0 0;
+}
+.work-result-metric { min-width: 0; padding: .35rem; background: #34482b; }
+.work-result-metric dt { color: #d8e7c7; font-size: .8rem; }
+.work-result-metric dd { margin: .12rem 0 0; font-weight: 700; }
+.work-result-bonus dd { color: #e9f4b7; }
+.work-offer-actions :is(.choice-label, .cost),
+#choices :is(.midday-report-choice, .coffee-break-choice) :is(.choice-label, .cost) { display: block; }
+.work-offer-actions .choice-label,
+#choices :is(.midday-report-choice, .coffee-break-choice) .choice-label { font-weight: 700; }
+.work-offer-actions .cost { font-size: .82rem; line-height: 1.4; }
+.work-offer-accept .cost { color: #e5f0d6; }
+@media (max-width: 740px) {
+  .work-result-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 360px) {
+  #choices.promise-choices { grid-template-columns: 1fr; }
+  .work-offer-actions button { flex-basis: 100%; }
+}
