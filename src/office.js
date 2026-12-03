@@ -2,7 +2,7 @@ import { isPlayMode, MODE_RULESET, playMode } from "./play-mode.js";
 import { ARCHITECTURE, AUTOMATION, CODE_REVIEW, DEPARTMENTS, ENDINGS, EXTRA_TICKETS, LUNCH, OFFICE_EVENTS, TICKETS } from "./office-content.js";
 import { MISSIONS } from "./missions.js";
 import { GUIDED_WORK_RULESET, CHAINED_WORK_RULESET, DIRECT_ASSIGNMENT_RULESET, FUNDAMENTALS_RULESET, LANGUAGE_ASSIGNMENT_RULESET, OFFICE_CLOCK_RULESET, OPTIONAL_WORK_RULESET, PROBLEM_BANK_RULESET, PROJECT_WORKDAYS, RULESET, SATURDAY_SHIFT_RULESET, SCRUM_RULESET, SHORT_PROJECT_RULESET, TOTAL_DAYS, WORK_CONTENT_RULESET, calendarDayForWorkday, formatMinutes, formatSeconds, workdayForCalendarDay } from "./records-schema.js";
-import { SCRUM_REPORTS, beginScrumDay, finishScrumDay, finishScrumRun, handleScrum, initScrum, markMorningDelivery } from "./scrum.js";
+import { SCRUM_REPORTS, baseScrumMinutes, beginScrumDay, finishScrumDay, finishScrumRun, handleScrum, initScrum, markMorningDelivery } from "./scrum.js";
 import { makeWork, gradeWork, optionalWorkOrder, problemBankWorkOrder, shortWorkOrder, workOrder, WORK_TYPES } from "./work-missions.js";
 import { applyLeisure, award, canOpenLeisure, initLeisure } from "./mines.js";
 import { DEPLOYMENT_WORK, OPENING_WORK, PROJECT_GOAL, nextProjectWork, projectReady, projectWorkDeck } from "./project-work.js";
@@ -878,11 +878,11 @@ export function options(s) {
         choice("automate", "검수표를 자동화한다", hasOfficeClock(s) ? "오전 준비 시간 절약 · 추가 일감 +1건" : "오전 업무 시간 +1시간 30분"),
         choice("arrive", "오늘은 수동으로 검수한다"),
       ];
-      return [choice("arrive", s.scrum ? "데일리 스크럼 참석" : "업무표 확인")];
+      return [choice("arrive", s.scrum ? (hasChainedWork(s) && s.shift === 2 ? "아침 업무보고 참석" : "데일리 스크럼 참석") : "업무표 확인")];
     case "scrum":
       if (hasChainedWork(s) && (s.shift === 2 || !s.scrum.event)) {
         return [choice("scrumQuick", needsAssignment(s) ? "짧게 보고하고 업무 받기" :
-          s.activeWork ? "짧게 보고하고 업무 이어서 하기" : "짧게 보고하고 자리로 가기", "스크럼 15분")];
+          s.activeWork ? "짧게 보고하고 업무 이어서 하기" : "짧게 보고하고 자리로 가기", `회의 ${formatMinutes(baseScrumMinutes(s))}`)];
       }
       if (hasDirectAssignments(s) && s.shift === 2) {
         return [choice("scrumQuick", hasWorkContent(s) ? "스크럼 마치기" : "오늘 업무 받기", "스크럼 15분")];
@@ -1042,7 +1042,7 @@ function survivalWorkOptions(s) {
   const completed = hasWorkFollowup(s) && !s.activeWork && !s.deliverySubmitted &&
     (hasOptionalWork(s) ? s.solvedToday && s.workDoneToday > 0 : !!s.workResult);
   const coffee = healthVisible(s) && !s.coffee && (completed || !isTutorial(s) && (!cleanup || !canNegotiate || !offered));
-  const coffeeVitals = isTutorial(s) && s.phase !== "overtime" && !s.burst?.remaining
+  const coffeeVitals = s.phase !== "overtime" && !s.burst?.remaining
     ? `체력 ${s.hp} → ${Math.min(100, s.hp + 5)}` + (stressVisible(s) ? ` · 스트레스 ${s.stress} → ${Math.max(0, s.stress - 12)}` : "")
     : "체력 +5 · 스트레스 −12";
   const overtimeCoffee = completed && s.phase === "overtime" ? ` · 야근 소모 체력 −${COFFEE_MINUTES * SURVIVAL.overtime.hpPerHour / 60}` : "";

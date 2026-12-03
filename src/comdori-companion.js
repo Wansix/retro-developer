@@ -13,6 +13,7 @@ const LESSON_TARGETS = {
   practice: ".editor-shell:not(.hidden), #code-assembly:not(.hidden)",
   health: ".hud-item:has(> #hud-hp)",
   stress: "#hud-stress-item",
+  firstReport: "#choices button",
   trust: "#scrum-trust",
   scope: ".hud-item:has(> #hud-scope)",
   deadline: ".hud-item:has(> #hud-dday), #office-guide-open",

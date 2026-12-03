@@ -777,6 +777,7 @@ function currentLesson() {
       if (mission?.fundamentals && taskIsOpen(state)) return "practice";
     }
   } else if (state.shift === 2) {
+    if (state.phase === "scrum" && hasChainedWork(state)) return "firstReport";
     return { scrum: "trust", negotiate: "scope", report: "deadline" }[state.phase];
   }
 }

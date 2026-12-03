@@ -83,17 +83,22 @@ export function markMorningDelivery(s) {
   if (report?.day === s.day && report.promise) report.promise.morningProgress = s.progress;
 }
 
+export function baseScrumMinutes(s) {
+  const event = s.scrum.event;
+  const extra = event?.minutes ?? 0;
+  if (hasSurvival(s) && s.stats.reportTrust <= SURVIVAL.meetingTrust.low) return 30 + extra;
+  if (hasSurvival(s) && s.stats.reportTrust >= SURVIVAL.meetingTrust.high && event?.id !== "caught") return 15 + Math.max(0, extra - 15);
+  return 15 + extra;
+}
+
 export function handleScrum(s, id, missionName) {
   const event = s.scrum.event;
   const yesterday = s.scrum.yesterday;
   const effect = {};
-  const report = { day: s.day, kind: id, minutes: 15 + (event?.minutes ?? 0) };
+  const report = { day: s.day, kind: id, minutes: baseScrumMinutes(s) };
   const effects = [];
   if (hasSurvival(s) && s.stats.reportTrust <= SURVIVAL.meetingTrust.low) {
-    report.minutes += 15;
     effects.push("김 과장이 진행표를 대조했다. 추가 확인 15분.");
-  } else if (hasSurvival(s) && s.stats.reportTrust >= SURVIVAL.meetingTrust.high && event?.id !== "caught") {
-    report.minutes -= Math.min(event?.minutes ?? 0, 15);
   }
   if (event) effects.push(event.text);
   switch (id) {
