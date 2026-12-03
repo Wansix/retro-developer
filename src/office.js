@@ -1059,6 +1059,12 @@ function survivalWorkOptions(s) {
   ];
   const available = hasWorkFollowup(s) ? actions : actions.slice(0, 3);
   if (hasOptionalWork(s) && automaticLunch(s) && budget > 0 && !canStart && !canSubmit(s)) {
+    if ((s.activeWork && s.solvedToday) || available.every(action => action.disabled)) {
+      const detail = s.activeWork && s.solvedToday ? "이월한 업무는 다음 근무일에 이어갑니다." :
+        mission ? "진행 중인 업무는 점심 뒤 이어갑니다." : "검수 결과와 메모를 정리합니다.";
+      available.push(choice("finish-morning", "오전 마무리하고 점심 먹기", `남은 ${formatMinutes(budget)} 정리 · 12:00 점심. ${detail}`));
+      return available;
+    }
     const time = formatMinutes(Math.min(budget, WORK_LOG_MINUTES));
     available.push(choice("work-log", `업무 기록 정리 · ${time}`, mission ? "정오에 멈춘 업무는 점심 뒤 이어서 할 수 있습니다." : "검수 결과와 메모를 정리합니다."));
   }
@@ -1154,7 +1160,10 @@ export function deferWork(s) {
 }
 
 export function act(s, id) {
-  const selected = options(s).find((entry) => entry.id === id);
+  const choices = options(s);
+  // Earlier saved runs may contain individual 15-minute work-log moves here.
+  const selected = choices.find(entry => entry.id === id) ??
+    (id === "work-log" && choices.find(entry => entry.id === "finish-morning"));
   if (!selected || selected.disabled) return false;
   if (hasOptionalWork(s) && s.workResult) {
     s.workResult = null;
@@ -1254,8 +1263,8 @@ export function act(s, id) {
         s.reportedWork = s.workDoneToday;
         const summary = `김 과장에게 완료 ${s.workDoneToday}건을 공유했습니다. 회의 ${formatMinutes(MIDDAY_REPORT_MINUTES)}`;
         s.effects = [hasOptionalWork(s) ? summary + "을 썼습니다." : summary + " 뒤 업무를 계속할 수 있습니다."];
-      } else if (id === "work-log") {
-        const spent = spendTime(s, WORK_LOG_MINUTES);
+      } else if (id === "work-log" || id === "finish-morning") {
+        const spent = spendTime(s, id === "finish-morning" ? s.remaining : WORK_LOG_MINUTES);
         s.effects = [`업무 기록을 ${formatMinutes(spent)} 동안 정리했습니다.`];
       } else if (id === "next") {
         s.effects = [];

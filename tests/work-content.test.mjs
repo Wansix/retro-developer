@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { DEBUG_PASS_MOVE, act, canSubmit, codingCost, currentMission, deferWork, delegateCodeWork, enableRelaxed, failCodeSubmission, isHalfDay, missionCount, missionNotice, newRun, officeTime, options, passWorkForDebug, playMinesAction, projectDay, recordFor, recordPaste, recordTaskTime, replayRun, searchAtWork, requestCodeReview, submitSolution, submitSpecialWork, useBurst } from "../src/office.js";
-import { firstDayReportSummary, hasAfternoonWork, nextAssignment } from "../src/office.js";
+import { replayProgress, firstDayReportSummary, hasAfternoonWork, nextAssignment } from "../src/office.js";
 import { MINE_BREAK_COST, MINE_WARNING_SECONDS, mineNeighbors } from "../src/mines.js";
 import { gradeWork, makeWork, WORK_TYPES, workOrder } from "../src/work-missions.js";
 import { OPTIONAL_WORK_RULESET, SATURDAY_SHIFT_RULESET, formatDate, LANGUAGE_ASSIGNMENT_RULESET, OFFICE_CLOCK_RULESET, PROBLEM_BANK_RULESET, SHORT_PROJECT_RULESET, WORK_CONTENT_RULESET } from "../src/records-schema.js";
@@ -684,6 +684,29 @@ test("the afternoon outlook has no assignment once every available check is done
   step(run, "rest");
   assert.equal(nextAssignment(run), null);
   assert.equal(firstDayReportSummary(run), "완료 6건 · 남은 업무 없음");
+});
+
+test("deferring the second job offers a single action to finish the morning", () => {
+  const run = newRun(3);
+  step(run, "stack-none", "arrive", "promise-standard");
+  assert.ok(submitSolution(run));
+  step(run, "midday-report", "coffee", "nextWork", "promise-standard");
+  const deferred = run.activeWork;
+  assert.ok(deferWork(run));
+  const actions = options(run).filter(action => !action.disabled);
+  assert.deepEqual(actions.map(action => action.id), ["finish-morning"]);
+  assert.ok(run.remaining > 15);
+  const previous = structuredClone(run);
+  step(previous, "work-log");
+  assert.equal(previous.remaining, run.remaining - 15);
+  assert.equal(replayProgress(previous).remaining, previous.remaining);
+  step(run, "finish-morning");
+  assert.equal(run.phase, "lunch");
+  assert.equal(officeTime(run), "12:00");
+  assert.equal(run.activeWork, deferred);
+  assert.equal(replayProgress(run).phase, "lunch");
+  step(run, "rest");
+  assert.equal(run.phase, "afternoon");
 });
 
 test("writing work notes reaches noon without discarding an unaffordable task timer or draft", () => {

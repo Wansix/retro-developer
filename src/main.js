@@ -739,6 +739,7 @@ function firstDayLesson() {
   if (!isTutorial(state)) return null;
   if (hasOfficeClock(state) && state.phase === "lunch") {
     if (!hasWorkFollowup(state)) return officeCopy("firstLunch");
+    if (state.activeWork && state.solvedToday) return officeCopy("firstLunchDeferred");
     return officeCopy(state.activeWork && !state.solvedToday ? "firstLunchResume" : hasAfternoonWork(state) ? "firstLunchOffer" : "firstLunchDone");
   }
   if (hasOfficeClock(state) && (state.phase === "afternoon" || state.phase === "report") &&
@@ -750,6 +751,7 @@ function firstDayLesson() {
     return officeCopy("firstOvertime");
   }
   if (state.phase !== "morning") return null;
+  if (state.activeWork && state.solvedToday) return officeCopy("firstDeferred");
   if (state.solvedToday && (state.workDoneToday ?? 1) === 1) {
     if (state.moves.at(-1) === "code-delegate") return officeCopy("firstDelegated");
     return officeCopy(hasWorkFollowup(state) && nextAssignment(state) ? "firstPassedOffer" :
