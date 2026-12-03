@@ -179,7 +179,9 @@ async function withStatus(operation) {
 
 export function openRecords(record, onBack) {
   active = record ?? localRecord()?.record ?? null;
-  rankMode = isPlayMode(record?.mode) ? record.mode : playMode(runStorage.get()?.state);
+  const savedRun = runStorage.get()?.state;
+  const mode = record?.mode ?? (savedRun ? playMode(savedRun) : active?.mode);
+  rankMode = isPlayMode(mode) ? mode : "real_coding";
   updateRankMode();
   back = onBack;
   page = 0;
