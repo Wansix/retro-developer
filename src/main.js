@@ -227,7 +227,7 @@ const assembly = mountAssembly(order => {
 
 const inOffice = () => $("screen-office").classList.contains("active");
 function resetFirstRun() {
-  if (firstGuidedProblem()) companionState.seen = companionState.seen.filter(id => id !== "first-run:passed");
+  if (firstGuidedProblem()) companionState.seen = companionState.seen.filter(id => id !== "first-run:passed" && id !== "first-run:retry");
 }
 function guidedWork() { return state?.ruleset >= GUIDED_WORK_RULESET; }
 function firstGuidedProblem() { return guidedWork() && state.activeWork === OPENING_WORK && !completedLessons(state); }
@@ -1055,7 +1055,11 @@ function renderGuidedSteps(mission, assembling) {
   if (firstGuidedProblem()) {
     const entered = assembling ? assembly.order().length > 0 : editor.value.trim() && editor.value !== mission.starter;
     step = readingFirstLesson() ? "read" : !entered ? "answer" : companionState.seen.includes("first-run:passed") ? "submit" : "run";
-    tip = {read: "", answer: assembling ? "컴돌이 · 출력할 문장과 똑같은 코드 조각을 고르세요." : "컴돌이 · 편집기에 첫인사를 출력하는 코드를 써 보세요.",
+    if (entered && companionState.seen.includes("first-run:retry")) step = "retry";
+    tip = {read: "", retry: assembling
+      ? "컴돌이 · 배치한 조각을 눌러 빼고, Hello, World!와 쉼표·대소문자까지 같은 조각을 골라 보세요."
+      : "컴돌이 · 편집기에서 Hello, World!의 쉼표와 대소문자, 따옴표를 확인하고 다시 실행해 보세요.",
+      answer: assembling ? "컴돌이 · 출력할 문장과 똑같은 코드 조각을 고르세요." : "컴돌이 · 편집기에 첫인사를 출력하는 코드를 써 보세요.",
       run: "컴돌이 · ‘코드 실행’을 눌러 어떤 문장이 나오는지 확인하세요.", submit: "컴돌이 · 출력이 맞았어요. ‘업무 제출’을 누르세요."}[step];
   } else if (guidedWork()) tip = toolTip(completedLessons(state));
   $("coding-panel").dataset.guideStep = step;
@@ -1425,8 +1429,9 @@ async function handleCode(submit) {
     renderOffice(true, { reaction: state.scope > 0 && state.phase === "morning" ? "success" : null });
     companion.emit(internetComment ? "web-solved" : "success");
   } else {
-    if (!submit && result.passed && firstGuidedProblem() && !companionState.seen.includes("first-run:passed")) {
-      companionState.seen.push("first-run:passed");
+    if (!submit && firstGuidedProblem() && (result.passed || failed)) {
+      resetFirstRun();
+      companionState.seen.push(result.passed ? "first-run:passed" : "first-run:retry");
       checkpoint();
     }
     renderChoices();
