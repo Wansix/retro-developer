@@ -1081,7 +1081,7 @@ function survivalLeaveOptions(s) {
     ...(half && s.saturdayPressure && todo ?
       [choice("saturday-meal", "회식에 참석하고 오후 장애 대응", `체력 −15 · 13시부터 ${formatMinutes(overtimeBudget(s))} 추가 근무 · 관계·평판 상승`)] : []),
     ...(todo ? [choice("stay", half ? "식사는 건너뛰고 추가 근무" : "야근",
-      `추가 업무 ${formatMinutes(overtimeBudget(s))} · 체력 시간당 −8`)] : []),
+      `평판 +3 · 스트레스 +12 · 추가 업무 ${formatMinutes(overtimeBudget(s))} · 체력 시간당 −8`)] : []),
   ];
 }
 
