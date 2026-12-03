@@ -1502,6 +1502,14 @@ function showResult(record) {
   $("ending-title").textContent = ending.title;
   $("ending-sub").textContent = "미래소프트™ 개발자 생활 결산표";
   $("ending-desc").textContent = ending.text;
+  if (record.ending === "deadline" && "projectDelivered" in record && !record.deliverySubmitted) {
+    const nextAttempt = [];
+    const unfinished = Math.max(0, record.missionTotal - 1 - record.progress);
+    if (unfinished) nextAttempt.push(`필수 업무 ${unfinished}건을 더 끝내세요.`);
+    if (record.scope) nextAttempt.push(`남은 추가 일감 ${record.scope}건을 정리하거나 담당자와 범위에서 제외하세요.`);
+    nextAttempt.push("마지막 토요일에는 퇴근 전에 배포 검수를 제출하세요.");
+    $("ending-desc").append(document.createElement("br"), "다음 입사 때는 " + nextAttempt.join(" "));
+  }
   const rows = METRICS.filter(([key]) => key in record).map(([key, label, unit]) => [
     label,
     key === "completedDay"
