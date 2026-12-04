@@ -10,7 +10,7 @@ import { normalizeCheckpoint } from "../src/run-checkpoint.js";
 import { makeWork } from "../src/work-missions.js";
 
 test("all assembly templates preserve language syntax and give every code fragment a separate ID", () => {
-  const keys = ["story:opening", "story:deployment", ...[
+  const keys = ["code:order-total", "story:opening", "story:deployment", ...[
     ...CODE_PROBLEMS, ...FUNDAMENTAL_DAYS.flat(2),
   ].map(({ id }) => "code:" + id)];
   for (const language of Object.keys(LANGUAGES)) {

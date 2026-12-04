@@ -816,13 +816,20 @@ function survivalAdvance(run, until, style = "no-overtime") {
   return weekend;
 }
 
-test("new hires get one daily assignment, with coding on ten of twelve shifts", () => {
+test("existing daily assignments keep their opening mission and scheduled minigames", () => {
+  const previous = newRun(3, undefined, 19, "assembly");
+  assert.equal(currentMission(previous).id, "hello-world");
+  assert.deepEqual(previous.workOrder.filter(({ key }) => !key.startsWith("code:")).map(({ key }) => key), ["qa", "design"]);
+});
+
+test("new hires get one daily assignment, with coding on every shift", () => {
   for (const mode of ["assembly", "real_coding"]) {
     for (const seed of [0, 3, 417, 2026]) {
       const run = newRun(seed, undefined, undefined, mode);
       assert.deepEqual(run.workOrder.map(entry => entry.day), [2,3,4,5,6,7,8,9,10,11]);
-      assert.equal(run.workOrder.filter(entry => entry.key.startsWith("code:")).length, 8);
+      assert.equal(run.workOrder.filter(entry => entry.key.startsWith("code:")).length, 10);
       assert.equal(new Set(run.workOrder.map(entry => entry.key)).size, 10);
+      assert.equal(currentMission(run).check.public[0].expected, 3500);
       step(run, "stack-none", "arrive", "promise-standard");
       assert.ok(submitSolution(run));
       assert.deepEqual(options(run).map(action => action.id), ["finish-morning"]);
@@ -914,7 +921,7 @@ test("the timer accounts for elapsed time once, restores from JSON, and permits 
   assert.equal(restored.stats.fastJobs, 0);
   assert.ok(deferWork(run));
   assert.equal(recordTaskTime(run, 10), false);
-  assert.equal(currentMission(run).id, currentMission(newRun(417)).id);
+  assert.equal(currentMission(run).id, currentMission(classicRun(417)).id);
   assert.ok(run.solvedToday);
 
   const relaxed = classicRun(417);

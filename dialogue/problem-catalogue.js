@@ -16,7 +16,7 @@ const poolNames = { beginner: "기초 코드 구현", fundamentals: "기초 문�
   legacy: "데이터 검증 또는 레거시 분석", operations: "서버 복구·화면 비교·UI 위치 수정 중 하나" };
 const fixedSlot = (day, key, label) => ({ day, label, keys: [key], fixed: true });
 export const WORK_SCHEDULE = [
-  fixedSlot(1, OPENING_WORK, "첫인사 출력 · 첫 출근 튜토리얼"),
+  fixedSlot(1, "code:order-total", "첫 주문 영수증 · 첫 출근 튜토리얼"),
   ...SURVIVAL_WORK_SLOTS.map(slot => {
     const keys = survivalSlotCandidates(slot);
     return { ...slot, keys, label: slot.key === "qa" ? "주문 화면 차이 찾기" : slot.key === "design" ? "결제 버튼 위치 조정" : poolNames[slot.pool], fixed: keys.length === 1 };
@@ -28,7 +28,7 @@ export const workdayLabel = day => `${day}일차 · ${formatDate(calendarDayForW
 
 const keys = new Set([
   ...WORK_SCHEDULE.flatMap(slot => slot.keys),
-  "quiz", "review", "memory", "sudoku", "lights",
+  OPENING_WORK, "quiz", "review", "memory", "sudoku", "lights", "qa", "design",
   ...FUNDAMENTAL_DAYS.flat(2).map(({ id }) => "code:" + id),
   ...Object.keys(DIFFICULTIES).flatMap(problemKeys),
 ]);

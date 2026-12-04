@@ -1,7 +1,7 @@
 import { isPlayMode, MODE_RULESET, playMode } from "./play-mode.js";
 import { ARCHITECTURE, AUTOMATION, CODE_REVIEW, DEPARTMENTS, ENDINGS, EXTRA_TICKETS, LUNCH, OFFICE_EVENTS, TICKETS } from "./office-content.js";
 import { MISSIONS } from "./missions.js";
-import { DAILY_ASSIGNMENT_RULESET, GUIDED_WORK_RULESET, CHAINED_WORK_RULESET, DIRECT_ASSIGNMENT_RULESET, FUNDAMENTALS_RULESET, LANGUAGE_ASSIGNMENT_RULESET, OFFICE_CLOCK_RULESET, OPTIONAL_WORK_RULESET, PROBLEM_BANK_RULESET, PROJECT_WORKDAYS, RULESET, SATURDAY_SHIFT_RULESET, SCRUM_RULESET, SHORT_PROJECT_RULESET, TOTAL_DAYS, WORK_CONTENT_RULESET, calendarDayForWorkday, formatMinutes, formatSeconds, workdayForCalendarDay } from "./records-schema.js";
+import { CODE_SHIFT_RULESET, DAILY_ASSIGNMENT_RULESET, GUIDED_WORK_RULESET, CHAINED_WORK_RULESET, DIRECT_ASSIGNMENT_RULESET, FUNDAMENTALS_RULESET, LANGUAGE_ASSIGNMENT_RULESET, OFFICE_CLOCK_RULESET, OPTIONAL_WORK_RULESET, PROBLEM_BANK_RULESET, PROJECT_WORKDAYS, RULESET, SATURDAY_SHIFT_RULESET, SCRUM_RULESET, SHORT_PROJECT_RULESET, TOTAL_DAYS, WORK_CONTENT_RULESET, calendarDayForWorkday, formatMinutes, formatSeconds, workdayForCalendarDay } from "./records-schema.js";
 import { SCRUM_REPORTS, baseScrumMinutes, beginScrumDay, finishScrumDay, finishScrumRun, handleScrum, initScrum, markMorningDelivery } from "./scrum.js";
 import { makeWork, gradeWork, optionalWorkOrder, problemBankWorkOrder, shortWorkOrder, workOrder, WORK_TYPES } from "./work-missions.js";
 import { applyLeisure, award, canOpenLeisure, initLeisure } from "./mines.js";
@@ -77,7 +77,8 @@ export function officeTime(s, phase = s.phase) {
 export const projectDay = (s, day = s.day) => hasShortProject(s) ? workdayForCalendarDay(day, daysPerWeek(s)) : day;
 const projectLimit = s => hasSurvival(s) ? SURVIVAL.deadline : hasShortProject(s) ? projectCalendarDay(s, PROJECT_WORKDAYS) : TOTAL_DAYS;
 export const currentMission = (s) => hasWorkContent(s)
-  ? makeWork(hasChainedWork(s) ? s.activeWork : s.workOrder[s.progress], s.seed, s.language)
+  ? makeWork(s.ruleset >= CODE_SHIFT_RULESET && s.activeWork === OPENING_WORK ? "code:order-total" :
+    hasChainedWork(s) ? s.activeWork : s.workOrder[s.progress], s.seed, s.language)
   : MISSIONS[s.progress];
 export const missionCount = (s) => hasChainedWork(s) ? projectWorkGoal(s) : hasWorkContent(s) ? s.workOrder.length : MISSIONS.length;
 export const hasOptionalWork = s => s.ruleset >= OPTIONAL_WORK_RULESET;

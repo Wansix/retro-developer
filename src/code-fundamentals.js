@@ -56,6 +56,17 @@ function addition(id, title, signature, left, right) {
   };
 }
 
+export const ORDER_TOTAL = {
+  ...addition("order-total", "첫 주문 영수증", "order_total(price, delivery)", "price", "delivery"),
+  minutes: 30,
+  brief: "첫 주문이 들어왔어요. 영수증에 상품값과 배송비를 합쳐 주세요.",
+  contract: "상품값(price) 3,000원에 배송비(delivery) 500원이 붙어요. 두 금액을 더해 영수증에 3,500원이 찍히도록 하세요.",
+  generate() {
+    return { public: [sample([3000, 500], 3500), sample([7000, 0], 7000)],
+      hidden: [sample([1200, 300], 1500), sample([9500, 2500], 12000)] };
+  },
+};
+
 const threshold = {
   id: "grammar-order-threshold", title: "무료배송 표시 기준", signature: "is_free(total)",
   difficulty: "beginner", fundamentals: true, minutes: 30, tags: ["조건문", "비교"],

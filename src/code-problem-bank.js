@@ -3,14 +3,14 @@ import { seedValue, seededShuffle } from "./seeded.js";
 import { formatMinutes } from "./records-schema.js";
 import { JAVASCRIPT_PROBLEMS } from "./code-javascript.js";
 import { CPP_PROBLEMS, cppLiteral } from "./code-cpp.js";
-import { FUNDAMENTAL_DAYS } from "./code-fundamentals.js";
+import { FUNDAMENTAL_DAYS, ORDER_TOTAL } from "./code-fundamentals.js";
 
 export const DIFFICULTIES = {
   beginner: { label: "기초", minutes: 45, reward: { score: 14, hp: -3, stress: -4 } },
   intermediate: { label: "응용", minutes: 60, reward: { score: 16, hp: -3, stress: -4 } },
   advanced: { label: "구현·디버깅", minutes: 75, reward: { score: 19, hp: -3, stress: -4 } },
 };
-const problems = new Map([...CODE_PROBLEMS, ...FUNDAMENTAL_DAYS.flat(2)].map(problem => ["code:" + problem.id, problem]));
+const problems = new Map([ORDER_TOTAL, ...CODE_PROBLEMS, ...FUNDAMENTAL_DAYS.flat(2)].map(problem => ["code:" + problem.id, problem]));
 
 export function problemOrder(seed) {
   return Object.keys(DIFFICULTIES).map((difficulty, index) => {

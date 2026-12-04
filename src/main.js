@@ -680,7 +680,7 @@ function phaseStory() {
       if (!mission) return `${budget} 필수 기능 검수가 끝났다. 남은 추가 일감을 정리하고 퇴근하면 배포할 수 있다.`;
       if (state.solvedToday && !hasSurvival(state)) return `${budget} 오늘 배정된 업무는 검수를 통과했다.`;
       if ((!hasSurvival(state) || state.task) && isTutorial(state) && (!hasChainedWork(state) || state.activeWork === OPENING_WORK)) {
-        return playMode(state) === "assembly" ? "코드 조각을 눌러 첫인사를 출력하세요. 실행으로 확인한 뒤 업무 제출을 누르면 됩니다." :
+        return playMode(state) === "assembly" ? "코드 조각으로 문제를 풀어 보세요. 실행으로 확인한 뒤 업무 제출을 누르면 됩니다." :
           "아래에 코드를 한 줄 입력하세요. 실행으로 결과를 확인하고 업무 제출을 누르면 됩니다.";
       }
       if (hasSurvival(state)) {
@@ -766,6 +766,7 @@ function firstDayLesson() {
       hasSurvival(state) ? "firstPassedLunch" : "firstPassed");
   }
   if (state.hint && state.moves.at(-1) === "tutorialHelp") return officeCopy("firstHint");
+  if (currentMission(state)?.id === "code:order-total" && !state.solvedToday) return "첫 주문인데 영수증 금액이 비었네. 상품값에 배송비도 더해서 찍어 줘.";
   if (currentMission(state)?.id === MISSIONS[0].id && !state.solvedToday) {
     return officeCopy("firstTask");
   }
@@ -780,7 +781,7 @@ function currentLesson() {
     if (state.phase === "morning") {
       const mission = currentMission(state);
       if (state.solvedToday && (state.workDoneToday ?? 1) === 1) return "score";
-      if (mission?.id === MISSIONS[0].id && !state.solvedToday) {
+      if (mission && (mission.id === MISSIONS[0].id || state.activeWork === OPENING_WORK) && !state.solvedToday) {
         if (taskIsOpen(state)) return "time";
         if (state.remaining >= codingCost(state, mission)) return hasFixedTime(state) ? "fixedTime" : "estimate";
       }
@@ -941,7 +942,7 @@ function renderChoices() {
   }
   $("work-offer-actions").replaceChildren(...choices.filter(actions).map(actionButton));
   $("screen-office").classList.toggle("first-work-result", firstResult);
-  $("work-result-title").textContent = firstResult ? "첫인사 출력 완료" : "업무 완료";
+  $("work-result-title").textContent = firstResult ? "첫 업무 완료" : "업무 완료";
   const details = $("work-result-details");
   if (firstResult && details.parentElement === $("work-result")) offerPanel.after(details);
   if (!firstResult && details.parentElement !== $("work-result")) $("work-result").append(details);
@@ -1044,7 +1045,7 @@ function renderCoding() {
   $("submit-status").textContent = busy
     ? `${LANGUAGES[state.language ?? "python"].name} 실행 중이에요. 결과가 나올 때까지 기다려 주세요.`
     : missing > 0 ? `업무 시간이 부족해요. 남은 시간 ${formatMinutes(state.remaining)} · 제출에 ${formatMinutes(cost)} 필요 · ${formatMinutes(missing)} 부족. ${followup}`
-    : firstTask ? "코드 실행으로 출력을 확인하세요. Hello, World!가 나오면 업무를 제출하세요." : "";
+    : firstTask ? "코드를 실행해 기대 결과와 맞으면 업무를 제출하세요." : "";
   const nextButton = $("submit-next");
   nextButton.classList.toggle("hidden", !next || busy);
   nextButton.textContent = next?.id === "prepare" ? `사전 조사 · ${formatMinutes(Math.min(state.cost, state.remaining))}` : next?.label ?? "";
@@ -1073,7 +1074,11 @@ function renderGuidedSteps(mission, assembling) {
       ? "컴돌이 · 배치한 조각을 눌러 빼고, Hello, World!와 쉼표·대소문자까지 같은 조각을 골라 보세요."
       : "컴돌이 · 편집기에서 Hello, World!의 쉼표와 대소문자, 따옴표를 확인하고 다시 실행해 보세요.",
       answer: assembling ? "컴돌이 · 출력할 문장과 똑같은 코드 조각을 고르세요." : "컴돌이 · 편집기에 첫인사를 출력하는 코드를 써 보세요.",
-      run: "컴돌이 · ‘코드 실행’을 눌러 어떤 문장이 나오는지 확인하세요.", submit: "컴돌이 · 출력이 맞았어요. ‘업무 제출’을 누르세요."}[step];
+      run: "컴돌이 · ‘코드 실행’을 눌러 어떤 결과가 나오는지 확인하세요.", submit: "컴돌이 · 출력이 맞았어요. ‘업무 제출’을 누르세요."}[step];
+    if (mission.id === "code:order-total") {
+      if (step === "answer") tip = assembling ? "컴돌이 · 상품값과 배송비를 더하는 조각을 골라 보세요." : "컴돌이 · 편집기에서 두 금액을 더하는 식을 써 보세요.";
+      if (step === "retry") tip = assembling ? "컴돌이 · 놓은 조각을 눌러 빼고 두 금액을 더해 보세요." : "컴돌이 · 편집기에서 상품값에 배송비를 더했는지 확인해 보세요.";
+    }
   } else if (guidedWork()) tip = toolTip(completedLessons(state));
   $("coding-panel").dataset.guideStep = step;
   if ($("code-step-tip").textContent !== tip) $("code-step-tip").textContent = tip;
@@ -1706,7 +1711,7 @@ function clockReaction(firstUse) {
     return officeCopy("clockFirstReady");
   }
   if (state.phase === "morning" && state.activeWork === OPENING_WORK && !state.solvedToday && !taskIsOpen(state)) {
-    return hasFixedTime(state) ? "첫인사 한 줄 출력하는 일이야. 준비되면 열어 봐." : officeCopy("clockFirstEstimate");
+    return hasFixedTime(state) ? "오늘 첫 주문이야. 준비되면 업무를 열어 봐." : officeCopy("clockFirstEstimate");
   }
   return firstUse ? officeCopy("clockFirstAtWork") : clockLine();
 }

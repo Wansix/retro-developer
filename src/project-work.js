@@ -1,5 +1,5 @@
 import { hasSurvival, hasWorkFollowup, SURVIVAL } from "./survival.js";
-import { DAILY_ASSIGNMENT_RULESET } from "./records-schema.js";
+import { CODE_SHIFT_RULESET, DAILY_ASSIGNMENT_RULESET } from "./records-schema.js";
 import { problemDeck, problemKeys } from "./code-problem-bank.js";
 import { FUNDAMENTAL_DAYS } from "./code-fundamentals.js";
 import { seedValue, seededShuffle } from "./seeded.js";
@@ -33,7 +33,7 @@ const LEGACY_WORK_SLOTS = [
 ];
 
 // The opening and final deployment are assigned separately on days 1 and 12.
-export const SURVIVAL_WORK_SLOTS = [
+const DAILY_WORK_SLOTS = [
   { day: 2, pool: "fundamentals", index: 0 },
   { day: 3, pool: "fundamentals", index: 1 },
   { day: 4, pool: "beginner", index: 0 },
@@ -45,6 +45,12 @@ export const SURVIVAL_WORK_SLOTS = [
   { day: 10, key: "design" },
   { day: 11, pool: "advanced", index: 1 },
 ];
+
+export const SURVIVAL_WORK_SLOTS = DAILY_WORK_SLOTS.map(slot => {
+  if (slot.day === 6) return { day: 6, pool: "beginner", index: 1 };
+  if (slot.day === 10) return { day: 10, pool: "intermediate", index: 3 };
+  return slot;
+});
 
 export const projectWorkGoal = state => state.ruleset >= DAILY_ASSIGNMENT_RULESET
   ? SURVIVAL_WORK_SLOTS.length + 2 : PROJECT_GOAL.work;
@@ -62,7 +68,7 @@ export function projectWorkDeck(seed, fundamentals = false, fullFirstDay = false
   const [fifth, sixth, seventh] = seededShuffle(WORK_POOLS.operations, seed, 748);
   if (survival) {
     const selections = { beginner, knowledge: [first, second], legacy: [third, fourth], operations: [fifth, sixth, seventh], intermediate, advanced };
-    const slots = ruleset >= DAILY_ASSIGNMENT_RULESET ? SURVIVAL_WORK_SLOTS : LEGACY_WORK_SLOTS;
+    const slots = ruleset >= CODE_SHIFT_RULESET ? SURVIVAL_WORK_SLOTS : ruleset >= DAILY_ASSIGNMENT_RULESET ? DAILY_WORK_SLOTS : LEGACY_WORK_SLOTS;
     return slots.map(({ day, pool, index, afterLunch, key: fixedKey }) => {
       if (fixedKey) return { day, key: fixedKey };
       const choices = pool === "fundamentals" ? fundamentalsForDay(day, index) : selections[pool];

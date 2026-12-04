@@ -18,7 +18,8 @@ export const FIXED_TIME_RULESET = 16;
 export const VITALS_TUTORIAL_RULESET = 17;
 export const GUIDED_WORK_RULESET = 18;
 export const DAILY_ASSIGNMENT_RULESET = 19;
-export const RULESET = DAILY_ASSIGNMENT_RULESET;
+export const CODE_SHIFT_RULESET = 20;
+export const RULESET = CODE_SHIFT_RULESET;
 
 export const calendarDayForWorkday = (day, daysPerWeek = 5) => day + (7 - daysPerWeek) * Math.floor((day - 1) / daysPerWeek);
 export const workdayForCalendarDay = (day, daysPerWeek = 5) => day - (7 - daysPerWeek) * Math.floor((day - 1) / 7);
