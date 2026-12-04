@@ -822,10 +822,10 @@ test("existing daily assignments keep their opening mission and scheduled miniga
   assert.deepEqual(previous.workOrder.filter(({ key }) => !key.startsWith("code:")).map(({ key }) => key), ["qa", "design"]);
 });
 
-test("new hires get one daily assignment, with coding on every shift", () => {
+test("prior daily coding saves retain their single lunch action and assignment deck", () => {
   for (const mode of ["assembly", "real_coding"]) {
     for (const seed of [0, 3, 417, 2026]) {
-      const run = newRun(seed, undefined, undefined, mode);
+      const run = newRun(seed, undefined, 21, mode);
       assert.deepEqual(run.workOrder.map(entry => entry.day), [2,3,4,5,6,7,8,9,10,11]);
       assert.equal(run.workOrder.filter(entry => entry.key.startsWith("code:")).length, 10);
       assert.equal(new Set(run.workOrder.map(entry => entry.key)).size, 10);
@@ -1063,7 +1063,7 @@ test("new shifts charge one work minute per two active seconds across the deadli
       assert.equal(codingCost(run), Math.ceil(elapsed / 2));
       assert.ok(submitSolution(run));
       assert.equal(run.workResult.spent, Math.ceil(elapsed / 2));
-      assert.equal(run.remaining, 120 - Math.ceil(elapsed / 2));
+      assert.equal(run.remaining, 45 - Math.ceil(elapsed / 2));
       assert.deepEqual(normalizeCheckpoint({ state: run }).state, run);
     }
   }
@@ -1077,10 +1077,63 @@ test("already settled odd seconds are not rounded up twice on retry", () => {
   recordTaskTime(run, 5);
   assert.ok(submitSolution(run));
   assert.equal(run.workResult.spent, 2);
-  assert.equal(run.remaining, 110);
+  assert.equal(run.remaining, 35);
   assert.deepEqual(normalizeCheckpoint({ state: run }).state, run);
   const old = newRun(3, undefined, 20);
   step(old, "stack-none", "arrive", "promise-standard");
   recordTaskTime(old, 6);
   assert.equal(codingCost(old), 13);
+});
+
+test("the first receipt choice sets tomorrow's job; the demo can be met, handed off or rescheduled", () => {
+  const first = newRun(3, undefined, undefined, "assembly");
+  step(first, "stack-none", "arrive", "promise-standard");
+  assert.ok(recordTaskTime(first, 20));
+  assert.ok(submitSolution(first));
+  step(first, "look-window", "finish-morning", "rest");
+  assert.deepEqual(options(first).map(o => o.id), ["follow-demo", "follow-pickup"]);
+  for (const [route, job] of [["follow-demo", "code:demo-discount"], ["follow-pickup", "code:pickup-receipt"]]) {
+    const s = structuredClone(first);
+    step(s, route, "next", "reportBrief", "leave", "arrive", "scrumQuick");
+    assert.equal(currentMission(s).id, job);
+    assert.deepEqual(normalizeCheckpoint({ state: s }).state, s);
+    step(s, "promise-standard");
+    assert.ok(submitSolution(s));
+    survivalAdvance(s, run => options(run).some(o => o.id === "read-orders"));
+    step(s, "read-orders", "rest");
+    assert.equal(officeTime(s), "17:30");
+    const fast = structuredClone(s);
+    step(fast, "fix-and-demo", "promise-standard");
+    assert.ok(recordTaskTime(fast, 20));
+    assert.ok(submitSolution(fast));
+    assert.equal(officeTime(fast), "17:40");
+    step(fast, "show-fix");
+    assert.equal(fast.memory.demoPlan, "delivered");
+
+    const late = structuredClone(s);
+    step(late, "fix-and-demo", "promise-standard");
+    recordTaskTime(late, 42);
+    assert.equal(late.task.elapsed, 30);
+    assert.equal(officeTime(late), "17:45");
+    assert.equal(canSubmit(late), false);
+    assert.equal(recordTaskTime(late, 1), false);
+    assert.deepEqual(options(late).map(o => o.id), ["attend-demo", "send-lee"]);
+    assert.deepEqual(normalizeCheckpoint({ state: late }).state, late);
+    const attend = structuredClone(late);
+    step(attend, "attend-demo", "leave", "arrive", "scrumQuick");
+    assert.equal(attend.shift, 4);
+    assert.equal(currentMission(attend).id, "code:coupon-shipping");
+    assert.ok(survivalAdvance(attend, run => run.ending));
+    assert.equal(attend.progress, 12);
+    step(late, "send-lee");
+    assert.ok(submitSolution(late));
+    step(late, "close-orders");
+    assert.equal(late.phase, "leave");
+    step(s, "move-demo", "promise-standard");
+    assert.equal(s.remaining, 15);
+    recordTaskTime(s, 12);
+    assert.ok(submitSolution(s));
+    step(s, "close-orders", "leave", "arrive");
+    assert.ok(s.effects.some(text => text.includes("어제 미룬 시연")));
+  }
 });

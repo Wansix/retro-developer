@@ -11,7 +11,7 @@ import {
   completedLessons, canSubmit, codingCost, currentMission, delegateCodeWork, failCodeSubmission, failPracticeRun, firstDayReportSummary, hasDirectAssignments,
   hasAfternoonWork, hasChainedWork, hasLanguageAssignment, hasOfficeClock, hasOptionalWork, hasProblemBank, hasSaturdayShift, hasShortProject, hasWorkContent, isCoding, isFriday, isHalfDay, isTutorial, missionCount,
   markMobileFinish, missionNotice, needsAssignment, newRun, nextAssignment, officeTime, options, passWorkForDebug, projectDay, recordFor, recordPaste, requestCodeReview,
-  submitSolution, submitSpecialWork, deferWork, enableRelaxed, taskIsOpen, useBurst, useInternet,
+  demoInterrupt, submitSolution, submitSpecialWork, deferWork, enableRelaxed, taskIsOpen, useBurst, useInternet,
 } from "./office.js";
 import { makeWork, WORK_TYPES, workResultRows } from "./work-missions.js";
 import { buildWorkBoard } from "./work-ui.js";
@@ -20,7 +20,7 @@ import { mountIntranet } from "./intranet-ui.js";
 
 import { newCompanionState } from "./comdori-commentary.js";
 import { mountOfficeCompanion } from "./comdori-companion.js";
-import { PROPORTIONAL_TIME_RULESET, DAILY_ASSIGNMENT_RULESET, GUIDED_WORK_RULESET, FIRST_RULESET, METRICS, RULESET, PROJECT_WORKDAYS, TOTAL_DAYS, formatDate, formatMetric, formatMinutes, formatSeconds, internetRecordRows } from "./records-schema.js";
+import { RECEIPT_WEEK_RULESET, PROPORTIONAL_TIME_RULESET, DAILY_ASSIGNMENT_RULESET, GUIDED_WORK_RULESET, FIRST_RULESET, METRICS, RULESET, PROJECT_WORKDAYS, TOTAL_DAYS, formatDate, formatMetric, formatMinutes, formatSeconds, internetRecordRows } from "./records-schema.js";
 import { SCRUM_REPORTS } from "./scrum.js";
 import { initRecords, openRecords, syncRecord } from "./records.js";
 import { dialogueLine, initDialogueSound, playDeadlineCue, playFootsteps, typeDialogue } from "./dialogue.js";
@@ -592,7 +592,7 @@ function hud() {
     const step = node.dataset.step;
     let visible = true;
     if (step === "scrum") visible = !!state.scrum;
-    if (step === "morning") node.textContent = fullDay && !learning ? "스크럼 후  오전 업무" : hasWorkContent(state) ? "10:00  업무 미션" : "10:00  코딩 미션";
+    if (step === "morning") node.textContent = learning && state.ruleset >= RECEIPT_WEEK_RULESET ? (state.relaxed ? "10:45" : "11:15") + "  첫 주문" : fullDay && !learning ? "스크럼 후  오전 업무" : hasWorkContent(state) ? "10:00  업무 미션" : "10:00  코딩 미션";
     if (step === "negotiate") node.textContent = fullDay ? "13:00  부서 협상" : hasWorkContent(state) ? "13:00  업무·협상" : "13:00  코딩·협상";
     if (step === "afternoon") {
       node.textContent = learning ? "13:00  오후 업무" : "협상 후  오후 업무";
@@ -625,6 +625,20 @@ function phaseStory() {
   const mission = currentMission(state);
   const puzzle = !state.solvedToday && mission?.type && mission.type !== "code";
   $("shift-title").textContent = puzzle && isCoding(phase) ? title.replace("코딩", "업무") : events;
+  if (state.ruleset >= RECEIPT_WEEK_RULESET) {
+    if (phase === "arrive" && state.shift === 1 && state.language) return "오전에는 출입증을 받고 결제 프로그램을 설치한다. 자리 안내가 끝나면 첫 주문을 받는다.";
+    if (phase === "arrive" && state.shift === 2 && state.memory.receiptRoute) return state.memory.receiptRoute === "pickup" ? "어제 배송비를 돌려받은 손님의 영수증이 이 대리 책상에 놓여 있다." : "어제 영업팀이 부탁한 회원 할인 시연이 업무표에 적혀 있다.";
+    if (phase === "arrive" && state.shift === 3) return "쿠폰을 쓰자 무료배송이 풀렸다는 문의가 왔다. 오후 5시 45분에는 영업팀 시연도 있다.";
+    if (state.shift === 1 && phase === "morning" && state.workDoneToday && state.remaining > 3) return state.memory.sawWindow ? "손님이 직접 상자를 들고 간다. 점심시간이 다가온다." : "내 생각 · 다 했는데… 책상에 가만히 있어도 되나?";
+    if (state.shift === 1 && phase === "afternoon" && (!state.activeWork || state.solvedToday))
+      return state.memory.receiptRoute ? state.memory.receiptRoute === "pickup" ? "손님이 500원을 돌려받았다. 내일 이 대리와 방문 수령 계산을 고친다." : "영업팀이 회원 할인도 보여 달라고 했다. 내일 김 과장과 할인 영수증을 만든다." : "김 과장은 영수증을 보여 주러 가자고 한다. 그때 이 대리가 손님 영수증의 배송비 500원을 가리킨다.";
+    if (state.shift === 1 && phase === "leave" && state.memory.receiptRoute) return state.memory.receiptRoute === "pickup" ? "내 생각 · 내 화면에선 500원이 숫자였는데, 손님은 그걸 진짜 냈구나." : "내 생각 · 내가 만든 영수증을 사람들 앞에 띄우니까 좀 그럴듯하던데.";
+    if (state.shift === 3 && state.activeWork === "code:coupon-shipping") {
+      if (phase === "morning") return (state.memory.receiptRoute === "pickup" ? "이 대리가 손님 문의를 건넨다. " : "김 과장이 시연대에서 영수증을 가져왔다. ") + "쿠폰 적용 전후 영수증을 모으자. 점심 뒤에는 매장의 최종 주문을 확인한다.";
+      if (phase === "afternoon" && state.memory.demoScheduled && !state.memory.demoPlan) return "17:30 · 손님 문의가 도착했다. 17:45 시연까지 15분, 퇴근까지 30분. 무엇을 먼저 할까?";
+      if (demoInterrupt(state)) return "17:45 · 내 생각 — 한 줄만 더 보면 될 것 같은데. 과장님 벌써 일어나셨네. 초안은 저장됐다.";
+    }
+  }
   switch (phase) {
     case "sunday": return "오늘은 출근하지 않는다. 월요일에 다시 출입증을 찍기 전까지 어떻게 쉴까?";
     case "arrive": {
@@ -991,9 +1005,9 @@ function renderCodingSupport(mission) {
 
 function renderCoding() {
   const mission = currentMission(state);
-  const visible = taskIsOpen(state) && isCoding(state.phase) && mission && (!mission.type || mission.type === "code") && !state.solvedToday;
+  const visible = !demoInterrupt(state) && taskIsOpen(state) && isCoding(state.phase) && mission && (!mission.type || mission.type === "code") && !state.solvedToday;
   $("coding-panel").classList.toggle("hidden", !visible);
-  const challengeSearch = guidedWork() && completedLessons(state) >= 1 && taskIsOpen(state) && isCoding(state.phase) && mission && !state.solvedToday;
+  const challengeSearch = !demoInterrupt(state) && guidedWork() && completedLessons(state) >= 1 && taskIsOpen(state) && isCoding(state.phase) && mission && !state.solvedToday;
   intranet.sync(!!visible || !!challengeSearch);
   if ((!visible || shownMission !== mission.id) && coworkerHelp.matches(":popover-open")) coworkerHelp.hidePopover();
   if (!visible) {
@@ -1222,6 +1236,14 @@ function renderOffice(focus = false, { reaction } = {}) {
     else bossSay(state.familiarLanguage === "none"
       ? officeCopy("languageNone", { language: LANGUAGES[state.language].name })
       : officeCopy("languageOther", { language: LANGUAGES[state.language].name }));
+  } else if (state.ruleset >= RECEIPT_WEEK_RULESET && state.shift === 2 && state.phase === "morning" && !state.task && !state.solvedToday && ["code:pickup-receipt","code:demo-discount"].includes(state.activeWork)) {
+    if (state.activeWork === "code:pickup-receipt") officeSay("lee", "어제는 한 건이라 내가 돌려줬는데, 오늘부터는 자동으로 빼자. 두 손님이 물건 받는 방법을 봐.");
+    else bossSay("어제 영수증 반응 좋더라. 오늘은 회원 할인이 찍히는 것도 보여 주자.");
+  } else if (state.ruleset >= RECEIPT_WEEK_RULESET && isTutorial(state) && state.phase === "afternoon" && (!state.activeWork || state.solvedToday)) {
+    if (state.memory.receiptRoute === "pickup") officeSay("lee", "영수증이랑 500원, 여기요. 내일은 직접 오신 분한테 배송비 안 붙게 고쳐 보자.");
+    else bossSay(state.memory.receiptRoute ? "영업팀에서 회원 할인도 보고 싶대. 내일 한번 해 보자." : "영업팀이 기다리는데, 영수증 보여 주러 같이 갈래?");
+  } else if (demoInterrupt(state)) {
+    bossSay("영업팀 왔다. 같이 갈래, 아니면 이 대리한테 자료를 줄까?");
   } else if (lesson) {
     bossSay(lesson);
   } else if (state.phase === "sunday") {
@@ -1260,7 +1282,7 @@ function renderOffice(focus = false, { reaction } = {}) {
 }
 
 function showVitalsLesson() {
-  if (!stagedVitals(state) || !inOffice() || !healthVisible(state)) return;
+  if ((!stagedVitals(state) && !(state.ruleset >= RECEIPT_WEEK_RULESET && state.shift <= 3)) || !inOffice() || !healthVisible(state)) return;
   const key = !companionState.seen.includes("vitals:health") ? "vitals:health" :
     stressVisible(state) && !companionState.seen.includes("vitals:stress") ? "vitals:stress" : null;
   const dialog = $("vitals-lesson");
@@ -1270,6 +1292,7 @@ function showVitalsLesson() {
   $("vitals-lesson-title").textContent = health ? `첫 업무 완료 · 체력 ${state.hp}/100` : `오후 근무 · 스트레스 ${state.stress}/100`;
   $("vitals-lesson-text").textContent = health
     ? "업무를 하면 체력을 써요. 체력은 커피나 정시 퇴근으로 회복해요. 0이 되면 병원에 실려 가고 이번 회차는 끝나요."
+    : state.ruleset >= RECEIPT_WEEK_RULESET ? "약속이 겹치거나 시간이 촉박하면 스트레스가 올라요. 60부터 작업에 5분이 더 듭니다. 휴식하거나 정시에 퇴근하면 내려가요."
     : `오늘은 업무를 끝낼 때마다 스트레스가 쌓여요. ${extra ? `지금은 스트레스 때문에 기본 제출 시간이 ${extra}분 늘어요.` : "스트레스가 60이 되면 기본 제출 시간이 5분 늘어요."} 커피를 마시면 스트레스가 12 내려가요.`;
   const acknowledge = () => {
     if (!companionState.seen.includes(key)) companionState.seen.push(key);
@@ -1409,7 +1432,7 @@ function runCode(language, code, check, verify) {
 
 async function handleCode(submit) {
   taskTimer.flush();
-  if (busy || !isCoding(state.phase) || !taskIsOpen(state) || (submit && !canSubmit(state))) return;
+  if (busy || demoInterrupt(state) || !isCoding(state.phase) || !taskIsOpen(state) || (submit && !canSubmit(state))) return;
   presence.work();
   busy = true;
   taskTimer.sync();

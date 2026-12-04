@@ -1,4 +1,4 @@
-import { burstRecoveryCost, canBurst, canSubmit, codingCost, currentMission, isCoding, pausesForNoon, recordTaskTime } from "./office.js";
+import { demoInterrupt, burstRecoveryCost, canBurst, canSubmit, codingCost, currentMission, isCoding, pausesForNoon, recordTaskTime } from "./office.js";
 import { formatMinutes, formatSeconds } from "./records-schema.js";
 import { daysUntilDelivery, hasSurvival, stagedVitals, stressVisible, stressPenalty, SURVIVAL } from "./survival.js";
 import { playDeadlineCue } from "./dialogue.js";
@@ -61,7 +61,7 @@ export function mountWorkTimer({ getState, isActive, isPaused, researching, save
     const s = getState();
     const active = !!s && hasSurvival(s) && !s.ending && isActive();
     const task = active ? s.task : null;
-    const paused = !active || !task || !isCoding(s.phase) || pausesForNoon(s) || isPaused();
+    const paused = !active || !task || !isCoding(s.phase) || pausesForNoon(s) || demoInterrupt(s) || isPaused();
     const now = performance.now();
     if (task !== tracked) {
       tracked = task;
@@ -81,7 +81,7 @@ export function mountWorkTimer({ getState, isActive, isPaused, researching, save
       const previousPhase = s.phase;
       if (seconds && recordTaskTime(s, seconds, researching())) {
         save();
-        if (s.phase !== previousPhase) {
+        if (s.phase !== previousPhase || demoInterrupt(s)) {
           ticking = false;
           onPhaseChange();
           return;

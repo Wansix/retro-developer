@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { RECEIPT_JOBS } from "../src/receipt-week.js";
 import { CODE_PROBLEMS } from "../src/code-problems.js";
 import { FUNDAMENTAL_DAYS, ORDER_TOTAL } from "../src/code-fundamentals.js";
 import { materializeProblem, problemOrder } from "../src/code-problem-bank.js";
@@ -37,7 +38,7 @@ test("banks draw all tiers without duplicates, preserve the story slots, and var
 test("the sample solutions pass all public and hidden cases for 24 variants per template", () => {
   const grader = readFileSync(new URL("../src/pyworker.js", import.meta.url), "utf8").match(/const BANK_CHECK = `([\s\S]*?)`;/)?.[1];
   assert.ok(grader);
-  const work = [ORDER_TOTAL, ...CODE_PROBLEMS, ...FUNDAMENTAL_DAYS.flat(2)].flatMap(({ id }) => Array.from({ length: 24 }, (_, seed) => {
+  const work = [ORDER_TOTAL, ...RECEIPT_JOBS, ...CODE_PROBLEMS, ...FUNDAMENTAL_DAYS.flat(2)].flatMap(({ id }) => Array.from({ length: 24 }, (_, seed) => {
     const { check, solution } = materializeProblem("code:" + id, seed);
     return { id, seed, check, solution };
   }));

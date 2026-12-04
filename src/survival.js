@@ -1,4 +1,4 @@
-import { PROPORTIONAL_TIME_RULESET, FIXED_TIME_RULESET, VITALS_TUTORIAL_RULESET } from "./records-schema.js";
+import { RECEIPT_WEEK_RULESET, PROPORTIONAL_TIME_RULESET, FIXED_TIME_RULESET, VITALS_TUTORIAL_RULESET } from "./records-schema.js";
 import { MODE_TIMER_MULTIPLIER, playMode } from "./play-mode.js";
 
 export const SURVIVAL_RULESET = 12;
@@ -7,7 +7,7 @@ export const hasWorkFollowup = state => state.ruleset >= WORK_FOLLOWUP_RULESET;
 export const hasFixedTime = state => state.ruleset >= FIXED_TIME_RULESET;
 export const stagedVitals = s => s.ruleset >= VITALS_TUTORIAL_RULESET && s.day === 1;
 export const healthVisible = s => !stagedVitals(s) || s.progress > 0;
-export const stressVisible = s => !stagedVitals(s) || (s.progress > 0 && ["afternoon", "report", "leave", "overtime"].includes(s.phase));
+export const stressVisible = s => s.ruleset >= RECEIPT_WEEK_RULESET ? (s.shift > 3 || !!s.memory?.demoPlan || s.stress >= 60) : !stagedVitals(s) || (s.progress > 0 && ["afternoon", "report", "leave", "overtime"].includes(s.phase));
 export const LATE_SUBMISSION_PENALTY = 3;
 const MAX_SPEED_BONUS = 6;
 const SPEED_DISCOUNT_DIVISOR = 5 * MAX_SPEED_BONUS;

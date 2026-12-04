@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { assemblyCode, assemblyPlan, validAssemblyOrder } from "../src/code-assembly.js";
 import { FUNDAMENTAL_DAYS } from "../src/code-fundamentals.js";
+import { RECEIPT_JOBS } from "../src/receipt-week.js";
 import { CODE_PROBLEMS } from "../src/code-problems.js";
 import { MODE_RULESET, playMode } from "../src/play-mode.js";
 import { assignedLanguage, LANGUAGES } from "../src/office-languages.js";
@@ -11,7 +12,7 @@ import { makeWork } from "../src/work-missions.js";
 
 test("all assembly templates preserve language syntax and give every code fragment a separate ID", () => {
   const keys = ["code:order-total", "story:opening", "story:deployment", ...[
-    ...CODE_PROBLEMS, ...FUNDAMENTAL_DAYS.flat(2),
+    ...RECEIPT_JOBS, ...CODE_PROBLEMS, ...FUNDAMENTAL_DAYS.flat(2),
   ].map(({ id }) => "code:" + id)];
   for (const language of Object.keys(LANGUAGES)) {
     for (const key of keys) {

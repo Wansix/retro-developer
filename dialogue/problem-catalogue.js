@@ -18,6 +18,8 @@ const fixedSlot = (day, key, label) => ({ day, label, keys: [key], fixed: true }
 export const WORK_SCHEDULE = [
   fixedSlot(1, "code:order-total", "첫 주문 영수증 · 첫 출근 튜토리얼"),
   ...SURVIVAL_WORK_SLOTS.map(slot => {
+    if (slot.day === 2) return { day: 2, label: "전날 선택한 영수증", keys: ["code:demo-discount", "code:pickup-receipt"] };
+    if (slot.day === 3) return fixedSlot(3, "code:coupon-shipping", "쿠폰과 무료배송 · 17:45 시연");
     const keys = survivalSlotCandidates(slot);
     return { ...slot, keys, label: slot.key === "qa" ? "주문 화면 차이 찾기" : slot.key === "design" ? "결제 버튼 위치 조정" : poolNames[slot.pool], fixed: keys.length === 1 };
   }),

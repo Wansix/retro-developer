@@ -1,5 +1,5 @@
 import { hasSurvival, hasWorkFollowup, SURVIVAL } from "./survival.js";
-import { CODE_SHIFT_RULESET, DAILY_ASSIGNMENT_RULESET } from "./records-schema.js";
+import { RECEIPT_WEEK_RULESET, CODE_SHIFT_RULESET, DAILY_ASSIGNMENT_RULESET } from "./records-schema.js";
 import { problemDeck, problemKeys } from "./code-problem-bank.js";
 import { FUNDAMENTAL_DAYS } from "./code-fundamentals.js";
 import { seedValue, seededShuffle } from "./seeded.js";
@@ -70,6 +70,8 @@ export function projectWorkDeck(seed, fundamentals = false, fullFirstDay = false
     const selections = { beginner, knowledge: [first, second], legacy: [third, fourth], operations: [fifth, sixth, seventh], intermediate, advanced };
     const slots = ruleset >= CODE_SHIFT_RULESET ? SURVIVAL_WORK_SLOTS : ruleset >= DAILY_ASSIGNMENT_RULESET ? DAILY_WORK_SLOTS : LEGACY_WORK_SLOTS;
     return slots.map(({ day, pool, index, afterLunch, key: fixedKey }) => {
+      if (ruleset >= RECEIPT_WEEK_RULESET && day === 2) return { day, key: "code:demo-discount" };
+      if (ruleset >= RECEIPT_WEEK_RULESET && day === 3) return { day, key: "code:coupon-shipping" };
       if (fixedKey) return { day, key: fixedKey };
       const choices = pool === "fundamentals" ? fundamentalsForDay(day, index) : selections[pool];
       const key = pool === "fundamentals" ? choices[seedValue(seed, 874 + (day - 1) * 3 + index) % choices.length] : choices[index];

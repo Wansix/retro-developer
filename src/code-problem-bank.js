@@ -10,7 +10,8 @@ export const DIFFICULTIES = {
   intermediate: { label: "응용", minutes: 60, reward: { score: 16, hp: -3, stress: -4 } },
   advanced: { label: "구현·디버깅", minutes: 75, reward: { score: 19, hp: -3, stress: -4 } },
 };
-const problems = new Map([ORDER_TOTAL, ...CODE_PROBLEMS, ...FUNDAMENTAL_DAYS.flat(2)].map(problem => ["code:" + problem.id, problem]));
+import { RECEIPT_JOBS } from "./receipt-week.js";
+const problems = new Map([...RECEIPT_JOBS, ORDER_TOTAL, ...CODE_PROBLEMS, ...FUNDAMENTAL_DAYS.flat(2)].map(problem => ["code:" + problem.id, problem]));
 
 export function problemOrder(seed) {
   return Object.keys(DIFFICULTIES).map((difficulty, index) => {
