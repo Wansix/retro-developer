@@ -1,3 +1,4 @@
+import { STORY_POOLS } from "./shop-bank.js";
 import { seededShuffle } from "./seeded.js";
 
 const OPENING = {
@@ -73,6 +74,11 @@ function decoyPieces(plan, mission, language) {
 export function assemblyPlan(mission, language, seed) {
   const plan = mission.id === "hello-world" ? OPENING[language] :
     mission.id === "deployment" && language === "python" ? PYTHON_DEPLOYMENT : functionPlan(mission, language);
+  if (STORY_POOLS.opening.includes(mission.id) && mission.id !== "code:order-total" && plan.lines.length === 1 && /^    return \w+ [+*%\-] \w+;?$/.test(plan.lines[0]) && !plan.decoys.length) {
+    const line = plan.lines[0];
+    plan.decoys = ["+", "-", "*", "%"].map(op => line.replace(/ [+*%\-] /, " " + op + " "))
+      .filter(text => text !== line).slice(0, 2);
+  }
   const texts = [...plan.lines, ...decoyPieces(plan, mission, language)];
   const salt = Array.from(mission.id + language).reduce((value, char) => (Math.imul(value, 31) + char.codePointAt(0)) | 0, 234);
   const pieces = seededShuffle(texts.map((text, index) => ({

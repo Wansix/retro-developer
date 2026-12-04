@@ -1,3 +1,4 @@
+import { storyProblem } from "../src/shop-bank.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { DEBUG_PASS_MOVE, act, canSubmit, codingCost, currentMission, deferWork, delegateCodeWork, enableRelaxed, failCodeSubmission, isHalfDay, missionCount, missionNotice, newRun, officeTime, options, passWorkForDebug, playMinesAction, projectDay, recordFor, recordPaste, recordTaskTime, replayRun, searchAtWork, requestCodeReview, submitSolution, submitSpecialWork, useBurst } from "../src/office.js";
@@ -1085,8 +1086,9 @@ test("already settled odd seconds are not rounded up twice on retry", () => {
   assert.equal(codingCost(old), 13);
 });
 
-test("the first receipt choice sets tomorrow's job; the demo can be met, handed off or rescheduled", () => {
-  const first = newRun(3, undefined, undefined, "assembly");
+for (const ruleset of [22, 23]) test("receipt branches, handoff, rescheduling and delivery in ruleset " + ruleset, () => {
+  const seed = ruleset === 22 ? 3 : 1562;
+  const first = newRun(seed, undefined, ruleset, "assembly");
   step(first, "stack-none", "arrive", "promise-standard");
   assert.ok(recordTaskTime(first, 20));
   assert.ok(submitSolution(first));
@@ -1095,7 +1097,7 @@ test("the first receipt choice sets tomorrow's job; the demo can be met, handed 
   for (const [route, job] of [["follow-demo", "code:demo-discount"], ["follow-pickup", "code:pickup-receipt"]]) {
     const s = structuredClone(first);
     step(s, route, "next", "reportBrief", "leave", "arrive", "scrumQuick");
-    assert.equal(currentMission(s).id, job);
+    assert.equal(currentMission(s).id, ruleset === 22 ? job : storyProblem(seed, route.slice(7)));
     assert.deepEqual(normalizeCheckpoint({ state: s }).state, s);
     step(s, "promise-standard");
     assert.ok(submitSolution(s));
@@ -1122,7 +1124,7 @@ test("the first receipt choice sets tomorrow's job; the demo can be met, handed 
     const attend = structuredClone(late);
     step(attend, "attend-demo", "leave", "arrive", "scrumQuick");
     assert.equal(attend.shift, 4);
-    assert.equal(currentMission(attend).id, "code:coupon-shipping");
+    assert.equal(currentMission(attend).id, ruleset === 22 ? "code:coupon-shipping" : storyProblem(seed, "rush"));
     assert.ok(survivalAdvance(attend, run => run.ending));
     assert.equal(attend.progress, 12);
     step(late, "send-lee");

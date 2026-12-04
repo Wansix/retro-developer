@@ -1,3 +1,4 @@
+import { SHOP_JOBS, STORY_POOLS, drawStorySeed, recordStoryDraw, storyProblem } from "../src/shop-bank.js";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -38,7 +39,7 @@ test("banks draw all tiers without duplicates, preserve the story slots, and var
 test("the sample solutions pass all public and hidden cases for 24 variants per template", () => {
   const grader = readFileSync(new URL("../src/pyworker.js", import.meta.url), "utf8").match(/const BANK_CHECK = `([\s\S]*?)`;/)?.[1];
   assert.ok(grader);
-  const work = [ORDER_TOTAL, ...RECEIPT_JOBS, ...CODE_PROBLEMS, ...FUNDAMENTAL_DAYS.flat(2)].flatMap(({ id }) => Array.from({ length: 24 }, (_, seed) => {
+  const work = [ORDER_TOTAL, ...SHOP_JOBS, ...RECEIPT_JOBS, ...CODE_PROBLEMS, ...FUNDAMENTAL_DAYS.flat(2)].flatMap(({ id }) => Array.from({ length: 24 }, (_, seed) => {
     const { check, solution } = materializeProblem("code:" + id, seed);
     return { id, seed, check, solution };
   }));
@@ -56,4 +57,23 @@ for item in data["work"]:
 `;
   const result = spawnSync("python3", ["-c", script], { input: JSON.stringify({ grader, work }), encoding: "utf8" });
   assert.equal(result.status, 0, result.stderr || result.error?.message);
+});
+
+test("each visited story pool cycles independently, without repeating at the boundary", () => {
+  let history = {};
+  const draws = {};
+  for (let run = 0; run < 30; run++) {
+    const seed = drawStorySeed(history, () => 0.6);
+    for (const stage of Object.keys(STORY_POOLS)) {
+      if (stage === (run % 2 ? "pickup" : "demo")) continue;
+      const key = storyProblem(seed, stage);
+      const seen = draws[stage] ??= [];
+      assert.notEqual(key, seen.at(-1));
+      seen.push(key);
+      if (seen.length % 5 === 0) assert.equal(new Set(seen.slice(-5)).size, 5);
+      history = recordStoryDraw(history, stage, key, run);
+      assert.equal(recordStoryDraw(history, stage, key, run), history);
+      assert.equal(storyProblem(seed, stage), key);
+    }
+  }
 });

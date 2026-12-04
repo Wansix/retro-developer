@@ -1,7 +1,8 @@
 import { isPlayMode, MODE_RULESET, playMode } from "./play-mode.js";
 import { ARCHITECTURE, AUTOMATION, CODE_REVIEW, DEPARTMENTS, ENDINGS, EXTRA_TICKETS, LUNCH, OFFICE_EVENTS, TICKETS } from "./office-content.js";
 import { MISSIONS } from "./missions.js";
-import { RECEIPT_WEEK_RULESET, PROPORTIONAL_TIME_RULESET, CODE_SHIFT_RULESET, DAILY_ASSIGNMENT_RULESET, GUIDED_WORK_RULESET, CHAINED_WORK_RULESET, DIRECT_ASSIGNMENT_RULESET, FUNDAMENTALS_RULESET, LANGUAGE_ASSIGNMENT_RULESET, OFFICE_CLOCK_RULESET, OPTIONAL_WORK_RULESET, PROBLEM_BANK_RULESET, PROJECT_WORKDAYS, RULESET, SATURDAY_SHIFT_RULESET, SCRUM_RULESET, SHORT_PROJECT_RULESET, TOTAL_DAYS, WORK_CONTENT_RULESET, calendarDayForWorkday, formatMinutes, formatSeconds, workdayForCalendarDay } from "./records-schema.js";
+import { storyProblem } from "./shop-bank.js";
+import { SHUFFLED_JOBS_RULESET, RECEIPT_WEEK_RULESET, PROPORTIONAL_TIME_RULESET, CODE_SHIFT_RULESET, DAILY_ASSIGNMENT_RULESET, GUIDED_WORK_RULESET, CHAINED_WORK_RULESET, DIRECT_ASSIGNMENT_RULESET, FUNDAMENTALS_RULESET, LANGUAGE_ASSIGNMENT_RULESET, OFFICE_CLOCK_RULESET, OPTIONAL_WORK_RULESET, PROBLEM_BANK_RULESET, PROJECT_WORKDAYS, RULESET, SATURDAY_SHIFT_RULESET, SCRUM_RULESET, SHORT_PROJECT_RULESET, TOTAL_DAYS, WORK_CONTENT_RULESET, calendarDayForWorkday, formatMinutes, formatSeconds, workdayForCalendarDay } from "./records-schema.js";
 import { SCRUM_REPORTS, baseScrumMinutes, beginScrumDay, finishScrumDay, finishScrumRun, handleScrum, initScrum, markMorningDelivery } from "./scrum.js";
 import { makeWork, gradeWork, optionalWorkOrder, problemBankWorkOrder, shortWorkOrder, workOrder, WORK_TYPES } from "./work-missions.js";
 import { applyLeisure, award, canOpenLeisure, initLeisure } from "./mines.js";
@@ -57,7 +58,7 @@ const MIDDAY_REPORT_MINUTES = 15;
 const COFFEE_MINUTES = 15;
 const WORK_LOG_MINUTES = 15;
 const receiptWeek = s => s.ruleset >= RECEIPT_WEEK_RULESET;
-const couponJob = "code:coupon-shipping";
+export const rushJob = s => s.ruleset >= SHUFFLED_JOBS_RULESET ? storyProblem(s.seed, "rush") : "code:coupon-shipping";
 const reportStart = s => receiptWeek(s) && s.shift === 3 ? WORK_END : WORK_END - (isFriday(s.day) ? 95 : 45);
 
 function officeMinutes(s, phase = s.phase) {
@@ -78,10 +79,14 @@ export function officeTime(s, phase = s.phase) {
 }
 export const projectDay = (s, day = s.day) => hasShortProject(s) ? workdayForCalendarDay(day, daysPerWeek(s)) : day;
 const projectLimit = s => hasSurvival(s) ? SURVIVAL.deadline : hasShortProject(s) ? projectCalendarDay(s, PROJECT_WORKDAYS) : TOTAL_DAYS;
-export const currentMission = (s) => hasWorkContent(s)
-  ? makeWork(s.ruleset >= CODE_SHIFT_RULESET && s.activeWork === OPENING_WORK ? "code:order-total" :
-    hasChainedWork(s) ? s.activeWork : s.workOrder[s.progress], s.seed, s.language)
-  : MISSIONS[s.progress];
+function assignedWork(s, key) {
+  if (key === OPENING_WORK && s.ruleset >= CODE_SHIFT_RULESET)
+    key = s.ruleset >= SHUFFLED_JOBS_RULESET ? storyProblem(s.seed, "opening") : "code:order-total";
+  if (key === DEPLOYMENT_WORK && s.ruleset >= SHUFFLED_JOBS_RULESET) key = storyProblem(s.seed, "final");
+  return makeWork(key, s.seed, s.language);
+}
+export const currentMission = s => hasWorkContent(s)
+  ? assignedWork(s, hasChainedWork(s) ? s.activeWork : s.workOrder[s.progress]) : MISSIONS[s.progress];
 export const missionCount = (s) => hasChainedWork(s) ? projectWorkGoal(s) : hasWorkContent(s) ? s.workOrder.length : MISSIONS.length;
 export const hasOptionalWork = s => s.ruleset >= OPTIONAL_WORK_RULESET;
 
@@ -93,7 +98,7 @@ function nextOptionalWorkKey(s) {
 function nextAssignmentEntry(s) {
   if (!hasChainedWork(s) || s.activeWork) return null;
   const key = nextProjectWork(s);
-  const work = makeWork(key, s.seed, s.language);
+  const work = assignedWork(s, key);
   const project = work ? { key, work } : null;
   if (!isCoding(s.phase) || (work && s.remaining >= codingCost(s, work))) return project;
   const optional = nextOptionalWorkKey(s);
@@ -295,14 +300,14 @@ export function pausesForNoon(s) {
 }
 
 export function demoInterrupt(s) {
-  return receiptWeek(s) && s.phase === "afternoon" && s.shift === 3 && s.activeWork === couponJob &&
+  return receiptWeek(s) && s.phase === "afternoon" && s.shift === 3 && s.activeWork === rushJob(s) &&
     s.memory.demoPlan === "both" && !!s.task && s.task.elapsed - 2 * (Math.ceil(s.task.settled / 2) + s.task.overhead) >= 2 * (s.remaining - 15);
 }
 
 export function recordTaskTime(s, seconds, researching = false) {
   if (!hasSurvival(s) || !s.task || !mayWork(s) || demoInterrupt(s) || pausesForNoon(s) ||
       !Number.isInteger(seconds) || seconds < 1 || s.task.elapsed + seconds > SURVIVAL.timer.sessionCapSeconds) return false;
-  if (s.phase === "afternoon" && s.shift === 3 && s.memory.demoPlan === "both" && s.activeWork === couponJob) {
+  if (s.phase === "afternoon" && s.shift === 3 && s.memory.demoPlan === "both" && s.activeWork === rushJob(s)) {
     const untilDemo = 2 * (s.remaining - 15 + s.task.overhead + Math.ceil(s.task.settled / 2)) - s.task.elapsed;
     if (untilDemo > 0) seconds = Math.min(seconds, untilDemo);
   }
@@ -746,7 +751,7 @@ function choice(id, label, detail = "", disabled = false) {
 
 export function firstDayReportSummary(s) {
   const active = currentMission(s);
-  const offered = s.activeWork ? null : makeWork(nextProjectWork(s), s.seed, s.language);
+  const offered = s.activeWork ? null : assignedWork(s, nextProjectWork(s));
   const parts = [`완료 ${s.workDoneToday}건`];
   if (active) parts.push(`배정 후 미완료 ‘${active.title}’`);
   if (offered) parts.push(`미배정 ‘${offered.notice ?? offered.title}’`);
@@ -1038,9 +1043,9 @@ function survivalWorkOptions(s) {
         choice("follow-pickup", "이 대리와 손님 주문을 확인한다", "배송비를 낸 손님이 기다리고 있다")];
       return [firstDayReportChoice(s)];
     }
-    if (s.shift === 3 && s.activeWork === couponJob && s.phase === "morning")
+    if (s.shift === 3 && s.activeWork === rushJob(s) && s.phase === "morning")
       return [choice("read-orders", "주문 두 장을 대조하고 점심 먹기", "오후에는 손님의 결제 내역이 도착한다")];
-    if (s.memory.demoScheduled && s.shift === 3 && s.activeWork === couponJob && s.phase === "afternoon") {
+    if (s.memory.demoScheduled && s.shift === 3 && s.activeWork === rushJob(s) && s.phase === "afternoon") {
       if (!s.memory.demoPlan) return [
         choice("fix-and-demo", "시연 전에 주문을 고쳐 본다", "17:45 시연까지 15분 · 두 가지를 약속해 스트레스 +8"),
         choice("attend-demo", "시연에 가고 주문은 내일 고친다", "초안 보관 · 오늘 정시 퇴근 가능"),
@@ -1052,10 +1057,10 @@ function survivalWorkOptions(s) {
         return [choice("attend-demo", "수정을 멈추고 시연에 간다", "현재 초안 보관 · 다음 근무에 이어서")];
     }
     if (s.memory.demoScheduled && s.phase === "afternoon" && s.shift === 3 && s.memory.demoPlan &&
-        (s.memory.demoPlan !== "both" || !s.finishedWork.includes(couponJob)) && (!s.activeWork || s.solvedToday || (s.task && !canSubmit(s)))) {
+        (s.memory.demoPlan !== "both" || !s.finishedWork.includes(rushJob(s))) && (!s.activeWork || s.solvedToday || (s.task && !canSubmit(s)))) {
       return [choice("close-orders", "퇴근 시간까지 정리한다", s.activeWork ? "18:00 · 남은 코드로 야근하거나 내일 이어서" : "18:00 · 처리한 주문을 기록하고 정시 퇴근")];
     }
-    if (s.shift === 3 && s.phase === "afternoon" && s.finishedWork.includes(couponJob) && s.memory.demoPlan === "both")
+    if (s.shift === 3 && s.phase === "afternoon" && s.finishedWork.includes(rushJob(s)) && s.memory.demoPlan === "both")
       return [choice("show-fix", "수정한 영수증으로 시연한다", "영업팀에 결과를 보여주고 퇴근 준비")];
   }
   if (s.ruleset >= DAILY_ASSIGNMENT_RULESET && isTutorial(s) && s.phase === "morning" && s.workDoneToday > 0) {
@@ -1296,8 +1301,8 @@ export function act(s, id) {
       } else if (id === "follow-demo" || id === "follow-pickup") {
         const pickup = id === "follow-pickup";
         s.memory.receiptRoute = pickup ? "pickup" : "demo";
-        s.workOrder.find(entry => entry.day === 2).key = pickup ? "code:pickup-receipt" : "code:demo-discount";
-        s.effects = [pickup ? "손님이 돌려받은 500원과 영수증을 챙겼다. 내일 이 대리와 방문 수령 계산을 고친다." : "영업팀이 내 영수증을 보고 회원 할인도 보여 달란다. 내일 김 과장과 할인 기능을 만든다."];
+        s.workOrder.find(entry => entry.day === 2).key = s.ruleset >= SHUFFLED_JOBS_RULESET ? storyProblem(s.seed, s.memory.receiptRoute) : pickup ? "code:pickup-receipt" : "code:demo-discount";
+        s.effects = [pickup ? "손님이 돌려받은 500원과 영수증을 챙겼다. 내일 이 대리와 수령대 업무를 살펴본다." : "영업팀이 내 영수증을 보고 다른 기능도 보여 달란다. 내일 김 과장과 매장 기능을 시연한다."];
       } else if (id === "read-orders") {
         spendTime(s, s.remaining);
         s.phase = "lunch";
@@ -1310,13 +1315,13 @@ export function act(s, id) {
         if (s.task) handoffTask(s, true);
         spendTime(s, s.remaining);
         s.phase = "leave";
-        s.effects = [s.activeWork ? "손님 문의와 작성한 코드를 보관했다." : "오늘 접수한 쿠폰 문의를 마쳤다."];
+        s.effects = [s.activeWork ? "손님 문의와 작성한 코드를 보관했다." : "오늘 접수한 주문 문의를 마쳤다."];
       } else if (id === "attend-demo" || id === "show-fix") {
         if (s.task) handoffTask(s, true);
         s.memory.demoPlan = id === "show-fix" ? "delivered" : "attended";
         spendTime(s, s.remaining);
         s.phase = "leave";
-        s.effects = [id === "show-fix" ? "수정된 영수증까지 시연했다. 고객 문의와 시연을 모두 마쳤다." : "시연을 마쳤다. 남은 쿠폰 문의와 작성한 코드는 업무표에 남았다."];
+        s.effects = [id === "show-fix" ? "수정된 영수증까지 시연했다. 고객 문의와 시연을 모두 마쳤다." : "시연을 마쳤다. 남은 주문 문의와 작성한 코드는 업무표에 남았다."];
       } else if (id === "send-lee") {
         s.memory.demoPlan = "covered";
         change(s, { lee: -1 });
@@ -1403,7 +1408,7 @@ export function act(s, id) {
       if (hasOfficeClock(s) && isTutorial(s)) {
         s.remaining = reportStart(s) - LUNCH_END;
         s.phase = "afternoon";
-      } else if (receiptWeek(s) && s.shift === 3 && s.activeWork === couponJob) {
+      } else if (receiptWeek(s) && s.shift === 3 && s.activeWork === rushJob(s)) {
         s.memory.demoScheduled = true;
         s.remaining = 30;
         s.phase = "afternoon";

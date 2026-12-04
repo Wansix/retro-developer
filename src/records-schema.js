@@ -21,7 +21,8 @@ export const DAILY_ASSIGNMENT_RULESET = 19;
 export const CODE_SHIFT_RULESET = 20;
 export const PROPORTIONAL_TIME_RULESET = 21;
 export const RECEIPT_WEEK_RULESET = 22;
-export const RULESET = RECEIPT_WEEK_RULESET;
+export const SHUFFLED_JOBS_RULESET = 23;
+export const RULESET = SHUFFLED_JOBS_RULESET;
 
 export const calendarDayForWorkday = (day, daysPerWeek = 5) => day + (7 - daysPerWeek) * Math.floor((day - 1) / daysPerWeek);
 export const workdayForCalendarDay = (day, daysPerWeek = 5) => day - (7 - daysPerWeek) * Math.floor((day - 1) / 7);

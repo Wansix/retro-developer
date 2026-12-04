@@ -1,3 +1,4 @@
+import { SHOP_JOBS } from "../src/shop-bank.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { assemblyCode, assemblyPlan, validAssemblyOrder } from "../src/code-assembly.js";
@@ -12,7 +13,7 @@ import { makeWork } from "../src/work-missions.js";
 
 test("all assembly templates preserve language syntax and give every code fragment a separate ID", () => {
   const keys = ["code:order-total", "story:opening", "story:deployment", ...[
-    ...RECEIPT_JOBS, ...CODE_PROBLEMS, ...FUNDAMENTAL_DAYS.flat(2),
+    ...SHOP_JOBS, ...RECEIPT_JOBS, ...CODE_PROBLEMS, ...FUNDAMENTAL_DAYS.flat(2),
   ].map(({ id }) => "code:" + id)];
   for (const language of Object.keys(LANGUAGES)) {
     for (const key of keys) {
