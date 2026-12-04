@@ -20,7 +20,7 @@ import { mountIntranet } from "./intranet-ui.js";
 
 import { newCompanionState } from "./comdori-commentary.js";
 import { mountOfficeCompanion } from "./comdori-companion.js";
-import { DAILY_ASSIGNMENT_RULESET, GUIDED_WORK_RULESET, FIRST_RULESET, METRICS, RULESET, PROJECT_WORKDAYS, TOTAL_DAYS, formatDate, formatMetric, formatMinutes, formatSeconds, internetRecordRows } from "./records-schema.js";
+import { PROPORTIONAL_TIME_RULESET, DAILY_ASSIGNMENT_RULESET, GUIDED_WORK_RULESET, FIRST_RULESET, METRICS, RULESET, PROJECT_WORKDAYS, TOTAL_DAYS, formatDate, formatMetric, formatMinutes, formatSeconds, internetRecordRows } from "./records-schema.js";
 import { SCRUM_REPORTS } from "./scrum.js";
 import { initRecords, openRecords, syncRecord } from "./records.js";
 import { dialogueLine, initDialogueSound, playDeadlineCue, playFootsteps, typeDialogue } from "./dialogue.js";
@@ -952,12 +952,17 @@ function renderChoices() {
   breakdown.classList.toggle("hidden", !showResult || result?.base == null);
   if (showResult) {
     const speedScore = result.speedBonus < 0 ? `−${-result.speedBonus}` : `+${result.speedBonus}`;
-    $("work-result-summary").textContent = firstResult ? `속도 평판 ${speedScore} · 오전 ${formatMinutes(state.remaining)}` : `속도 평판 ${speedScore} · ${formatMinutes(result.spent)} 차감 · ${formatMinutes(result.remaining ?? state.remaining)} 남음`;
+    if (state.ruleset >= PROPORTIONAL_TIME_RULESET && result.elapsed != null) {
+      $("work-result-summary").textContent = `풀이 ${formatSeconds(result.elapsed)} · 이번 제출 ${formatMinutes(result.spent)} · 속도 평판 ${speedScore}`;
+    } else {
+      $("work-result-summary").textContent = firstResult ? `속도 평판 ${speedScore} · 오전 ${formatMinutes(state.remaining)}` : `속도 평판 ${speedScore} · ${formatMinutes(result.spent)} 차감 · ${formatMinutes(result.remaining ?? state.remaining)} 남음`;
+    }
     $("work-result-elapsed").textContent = result.elapsed == null ? "—" : formatSeconds(result.elapsed);
     $("work-result-bonus").textContent = speedScore;
     $("work-result-spent").textContent = formatMinutes(result.spent);
     $("work-result-remaining").textContent = formatMinutes(result.remaining ?? state.remaining);
-    if (result.base != null) breakdown.textContent =
+    if (result.base != null) breakdown.textContent = state.ruleset >= PROPORTIONAL_TIME_RULESET
+      ? `누적 풀이 ${formatSeconds(result.elapsed)} · 이번 제출에 근무 ${formatMinutes(result.spent)} 사용` :
       `기본 차감 ${formatMinutes(result.base)} − 속도 절약 ${formatMinutes(result.saved)} = 최종 차감 ${formatMinutes(result.spent)}`;
   }
 }
@@ -1030,6 +1035,9 @@ function renderCoding() {
   $("code-debug-pass").disabled = busy || !canSubmit(state);
   const missing = cost - state.remaining;
   const firstTask = hasSurvival(state) && isTutorial(state) && state.activeWork === OPENING_WORK;
+  if (firstTask) $("submit-time-description").textContent = state.ruleset >= PROPORTIONAL_TIME_RULESET
+    ? "풀이 타이머 2초마다 근무 1분을 씁니다. 홀수 초는 1분 단위로 올려요. 제한 시간을 넘겨도 같은 비율이고, 초과 평판은 따로 적용돼요."
+    : "제한 시간의 절반이 지나면 제출에 더 오래 걸려요. 제한 시간을 넘기면 근무 시간 10분이 더 들어요.";
   const next = submissionNextAction(options(state));
   const followup = next?.id === "finish-morning" ? "오전을 마무리하면 점심 뒤에 작성한 코드로 이어갈 수 있어요."
     : next?.id === "next" && isTutorial(state) && state.phase === "afternoon" ? next.detail

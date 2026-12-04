@@ -507,7 +507,7 @@ test("active elapsed time grades the same promise once, including relaxed and re
     assert.deepEqual(run, completed);
     results.push([run.workResult.elapsed, run.workResult.speedBonus, run.workResult.spent, run.score - before]);
   }
-  assert.deepEqual(results, [[5, 5, 13, 19], [40, 2, 22, 16], [61, -3, 41, 11]]);
+  assert.deepEqual(results, [[5, 5, 3, 19], [40, 2, 20, 16], [61, -3, 31, 11]]);
 
   const relaxed = start(true);
   assert.ok(recordTaskTime(relaxed, 10));
@@ -1052,4 +1052,35 @@ test("exhausting health ends the run in hospital", () => {
   assert.ok(submitSolution(run));
   assert.equal(run.hp, 0);
   assert.equal(run.ending, "hospital");
+});
+
+test("new shifts charge one work minute per two active seconds across the deadline", () => {
+  for (const mode of ["assembly", "real_coding"]) {
+    for (const elapsed of [1, 2, 6, 20, 30, 31, 60, 61, 67]) {
+      const run = newRun(3, undefined, undefined, mode);
+      step(run, "stack-none", "arrive", "promise-standard");
+      assert.ok(recordTaskTime(run, elapsed));
+      assert.equal(codingCost(run), Math.ceil(elapsed / 2));
+      assert.ok(submitSolution(run));
+      assert.equal(run.workResult.spent, Math.ceil(elapsed / 2));
+      assert.equal(run.remaining, 120 - Math.ceil(elapsed / 2));
+      assert.deepEqual(normalizeCheckpoint({ state: run }).state, run);
+    }
+  }
+});
+
+test("already settled odd seconds are not rounded up twice on retry", () => {
+  const run = newRun(3);
+  step(run, "stack-none", "arrive", "promise-standard");
+  recordTaskTime(run, 15);
+  assert.equal(failCodeSubmission(run), 8);
+  recordTaskTime(run, 5);
+  assert.ok(submitSolution(run));
+  assert.equal(run.workResult.spent, 2);
+  assert.equal(run.remaining, 110);
+  assert.deepEqual(normalizeCheckpoint({ state: run }).state, run);
+  const old = newRun(3, undefined, 20);
+  step(old, "stack-none", "arrive", "promise-standard");
+  recordTaskTime(old, 6);
+  assert.equal(codingCost(old), 13);
 });

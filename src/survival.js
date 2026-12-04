@@ -1,4 +1,4 @@
-import { FIXED_TIME_RULESET, VITALS_TUTORIAL_RULESET } from "./records-schema.js";
+import { PROPORTIONAL_TIME_RULESET, FIXED_TIME_RULESET, VITALS_TUTORIAL_RULESET } from "./records-schema.js";
 import { MODE_TIMER_MULTIPLIER, playMode } from "./play-mode.js";
 
 export const SURVIVAL_RULESET = 12;
@@ -72,18 +72,27 @@ export function taskSpeedBonus(task, state) {
   return Math.max(hasFixedTime(state) ? 1 : 0, Math.floor(MAX_SPEED_BONUS * (limit - task.elapsed) / limit));
 }
 
+export function unsettledWorkMinutes(task) {
+  const rate = SURVIVAL.timer.secondsPerMinute;
+  return Math.max(0, Math.ceil(task.elapsed / rate) - Math.ceil(task.settled / rate) - task.overhead);
+}
+
+function legacySubmissionMinutes(task, mission) {
+  const hurried = !task || task.elapsed <= (task.limit + task.burstBonus) / 2;
+  const floor = Math.ceil(workMinutes(mission) * (hurried ? .5 : .75));
+  const pending = task ? task.elapsed - task.settled : 0;
+  const actual = Math.ceil(pending / SURVIVAL.timer.secondsPerMinute) - (task?.overhead ?? 0);
+  return Math.max(floor, actual) + (task && taskOverdue(task) ? SURVIVAL.timer.timeoutMinutes : 0);
+}
+
 export function taskCostBeforeSpeed(state, mission) {
   const task = state.task;
   const active = !!state.burst?.remaining;
   const factor = active ? SURVIVAL.burst.speed : 1;
-  const pending = task ? task.elapsed - task.settled : 0;
-  const hurried = task ? task.elapsed <= (task.limit + task.burstBonus) / 2 : true;
-  const floor = Math.ceil(workMinutes(mission) * (hurried ? .5 : .75));
-  const extra = task && taskOverdue(task) ? SURVIVAL.timer.timeoutMinutes : 0;
   const stress = stressVisible(state) ? stressPenalty(state.stress) : 0;
-  const already = task?.overhead ?? 0;
-  const actual = Math.ceil(pending / SURVIVAL.timer.secondsPerMinute);
-  const base = Math.max(floor, actual - already) + extra;
+  const base = state.ruleset >= PROPORTIONAL_TIME_RULESET
+    ? (task ? unsettledWorkMinutes(task) : 1)
+    : legacySubmissionMinutes(task, mission);
   const focused = Math.min(state.burst?.remaining ?? 0, Math.ceil(base / factor));
   const tail = Math.max(0, base - focused * factor);
   return active ? focused + tail + (tail ? stress : 0) : base + stress;
@@ -91,7 +100,7 @@ export function taskCostBeforeSpeed(state, mission) {
 
 export function taskCost(state, mission) {
   const cost = taskCostBeforeSpeed(state, mission);
-  if (!hasWorkFollowup(state)) return cost;
+  if (state.ruleset >= PROPORTIONAL_TIME_RULESET || !hasWorkFollowup(state)) return cost;
   const speed = state.task ? taskSpeedBonus(state.task, state) : MAX_SPEED_BONUS;
   return cost - Math.floor(cost * speed / SPEED_DISCOUNT_DIVISOR);
 }

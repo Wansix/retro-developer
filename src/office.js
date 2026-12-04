@@ -1,12 +1,12 @@
 import { isPlayMode, MODE_RULESET, playMode } from "./play-mode.js";
 import { ARCHITECTURE, AUTOMATION, CODE_REVIEW, DEPARTMENTS, ENDINGS, EXTRA_TICKETS, LUNCH, OFFICE_EVENTS, TICKETS } from "./office-content.js";
 import { MISSIONS } from "./missions.js";
-import { CODE_SHIFT_RULESET, DAILY_ASSIGNMENT_RULESET, GUIDED_WORK_RULESET, CHAINED_WORK_RULESET, DIRECT_ASSIGNMENT_RULESET, FUNDAMENTALS_RULESET, LANGUAGE_ASSIGNMENT_RULESET, OFFICE_CLOCK_RULESET, OPTIONAL_WORK_RULESET, PROBLEM_BANK_RULESET, PROJECT_WORKDAYS, RULESET, SATURDAY_SHIFT_RULESET, SCRUM_RULESET, SHORT_PROJECT_RULESET, TOTAL_DAYS, WORK_CONTENT_RULESET, calendarDayForWorkday, formatMinutes, formatSeconds, workdayForCalendarDay } from "./records-schema.js";
+import { PROPORTIONAL_TIME_RULESET, CODE_SHIFT_RULESET, DAILY_ASSIGNMENT_RULESET, GUIDED_WORK_RULESET, CHAINED_WORK_RULESET, DIRECT_ASSIGNMENT_RULESET, FUNDAMENTALS_RULESET, LANGUAGE_ASSIGNMENT_RULESET, OFFICE_CLOCK_RULESET, OPTIONAL_WORK_RULESET, PROBLEM_BANK_RULESET, PROJECT_WORKDAYS, RULESET, SATURDAY_SHIFT_RULESET, SCRUM_RULESET, SHORT_PROJECT_RULESET, TOTAL_DAYS, WORK_CONTENT_RULESET, calendarDayForWorkday, formatMinutes, formatSeconds, workdayForCalendarDay } from "./records-schema.js";
 import { SCRUM_REPORTS, baseScrumMinutes, beginScrumDay, finishScrumDay, finishScrumRun, handleScrum, initScrum, markMorningDelivery } from "./scrum.js";
 import { makeWork, gradeWork, optionalWorkOrder, problemBankWorkOrder, shortWorkOrder, workOrder, WORK_TYPES } from "./work-missions.js";
 import { applyLeisure, award, canOpenLeisure, initLeisure } from "./mines.js";
 import { DEPLOYMENT_WORK, OPENING_WORK, PROJECT_GOAL, projectWorkGoal, nextProjectWork, projectReady, projectWorkDeck } from "./project-work.js";
-import { beginTask, daysUntilDelivery, hasFixedTime, LATE_SUBMISSION_PENALTY, hasSurvival, hasWorkFollowup, lowHealthStress, SHIFT_STORIES, SURVIVAL, taskCost, taskCostBeforeSpeed, taskLimitSeconds, taskOverdue, taskSpeedBonus, stagedVitals, healthVisible, stressVisible, timePromises } from "./survival.js";
+import { unsettledWorkMinutes, beginTask, daysUntilDelivery, hasFixedTime, LATE_SUBMISSION_PENALTY, hasSurvival, hasWorkFollowup, lowHealthStress, SHIFT_STORIES, SURVIVAL, taskCost, taskCostBeforeSpeed, taskLimitSeconds, taskOverdue, taskSpeedBonus, stagedVitals, healthVisible, stressVisible, timePromises } from "./survival.js";
 import { INTERNET_ALERTS, internetItem, internetQuote } from "./intranet-feed.js";
 import { assignedLanguage, LANGUAGES } from "./office-languages.js";
 
@@ -385,6 +385,7 @@ function creditInternetHelp(s, mission) {
 }
 
 function pendingTaskMinutes(s) {
+  if (s.ruleset >= PROPORTIONAL_TIME_RULESET) return unsettledWorkMinutes(s.task);
   const { elapsed, settled, overhead } = s.task;
   return Math.max(0, Math.ceil((elapsed - settled) / SURVIVAL.timer.secondsPerMinute) - overhead);
 }
@@ -1030,7 +1031,7 @@ function survivalWorkOptions(s) {
     if (hasFixedTime(s)) {
       const standard = timePromises(s, mission)[1];
       const seconds = taskLimitSeconds(s, mission, standard) * (s.burst.remaining ? 2 : 1);
-      return [choice(standard.id, "업무 열기", `제한 시간 ${formatSeconds(seconds)} · 빠른 제출 평판 +1~6 · 초과 제출 −${LATE_SUBMISSION_PENALTY}`)];
+      return [choice(standard.id, "업무 열기", `제한 시간 ${formatSeconds(seconds)}${s.ruleset >= PROPORTIONAL_TIME_RULESET ? " · 풀이 2초당 근무 1분" : ""} · 빠른 제출 평판 +1~6 · 초과 제출 −${LATE_SUBMISSION_PENALTY}`)];
     }
     const firstDay = isTutorial(s);
     return timePromises(s, mission).map(promise => {
