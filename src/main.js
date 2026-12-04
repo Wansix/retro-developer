@@ -839,7 +839,7 @@ function renderScrum() {
 function submissionNextAction(choices) {
   if (!taskIsOpen(state) || !isCoding(state.phase) || !currentMission(state) || state.solvedToday || state.remaining >= codingCost(state)) return;
   const prepare = choices.find(({ id, disabled }) => id === "prepare" && !disabled);
-  return state.phase !== "overtime" && prepare ? prepare : choices.find(({ id }) => id === "next" || id === "work-log");
+  return state.phase !== "overtime" && prepare ? prepare : choices.find(({ id }) => id === "next" || id === "work-log" || id === "finish-morning");
 }
 
 function takeOfficeAction(id) {
@@ -1021,7 +1021,8 @@ function renderCoding() {
   const missing = cost - state.remaining;
   const firstTask = hasSurvival(state) && isTutorial(state) && state.activeWork === OPENING_WORK;
   const next = submissionNextAction(options(state));
-  const followup = next?.id === "next" && isTutorial(state) && state.phase === "afternoon" ? next.detail
+  const followup = next?.id === "finish-morning" ? "오전을 마무리하면 점심 뒤에 작성한 코드로 이어갈 수 있어요."
+    : next?.id === "next" && isTutorial(state) && state.phase === "afternoon" ? next.detail
     : next?.id === "work-log" ? next.detail
     : isHalfDay(state) ? (hasSurvival(state) ? "정오 퇴근 준비에서 추가 근무를 고를 수 있어요." : "정오에 퇴근한 뒤 월요일에 이어서 할 수 있어요.")
     : isTutorial(state) && !hasOfficeClock(state) && state.phase === "morning"
@@ -1101,7 +1102,7 @@ function renderWorkChallenge() {
   const next = submissionNextAction(options(state));
   $("challenge-status").textContent = state.remaining < cost ?
     `남은 시간 ${formatMinutes(state.remaining)} · 제출에 ${formatMinutes(cost)} 필요` +
-      (next?.id === "work-log" || (next?.id === "next" && isTutorial(state) && state.phase === "afternoon") ? `. ${next.detail}` : "") : "";
+      (next?.id === "finish-morning" ? ". 오전을 마무리하면 점심 뒤에 이 답안으로 이어갈 수 있어요." : next?.id === "work-log" || (next?.id === "next" && isTutorial(state) && state.phase === "afternoon") ? `. ${next.detail}` : "") : "";
   $("challenge-next").classList.toggle("hidden", !next);
   $("challenge-next").textContent = next?.label ?? "";
   $("challenge-next").onclick = next ? () => takeOfficeAction(next.id) : null;
