@@ -1,3 +1,4 @@
+import { seedValue } from "../src/seeded.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -55,4 +56,24 @@ for job in json.load(sys.stdin):
     { input: JSON.stringify(python), encoding: "utf8" },
   );
   assert.equal(result.status, 0, result.stderr);
+});
+
+test("all 1,000 assignments differ in output for at least one common input", () => {
+  let index = 0;
+  const random = (n) => seedValue(712, index++) % n;
+  const pairs = Array.from({ length: 700 }, () => [random(25), 1 + random(9), 1 + random(21)]);
+  const batches = Array.from({ length: 700 }, () => [
+    Array.from({ length: random(12) }, () => [random(15), 1 + random(7)]),
+    1 + random(21),
+  ]);
+  const signatures = new Map();
+  for (let level = 1; level <= 10; level++)
+    for (let n = 0; n < 100; n++) {
+      const key = levelKey(level, n);
+      const m = materializeProblem(key, 417, "javascript");
+      const run = Function(m.solution + "return process_order;")();
+      const signature = (level <= 2 ? pairs : batches).map((args) => run(...args)).join(",");
+      assert.ok(!signatures.has(signature), key + " duplicates " + signatures.get(signature));
+      signatures.set(signature, key);
+    }
 });

@@ -23,7 +23,8 @@ export const PROPORTIONAL_TIME_RULESET = 21;
 export const RECEIPT_WEEK_RULESET = 22;
 export const SHUFFLED_JOBS_RULESET = 23;
 export const LEVEL_BANK_RULESET = 24;
-export const RULESET = LEVEL_BANK_RULESET;
+export const DISTINCT_BANK_RULESET = 25;
+export const RULESET = DISTINCT_BANK_RULESET;
 
 export const calendarDayForWorkday = (day, daysPerWeek = 5) => day + (7 - daysPerWeek) * Math.floor((day - 1) / daysPerWeek);
 export const workdayForCalendarDay = (day, daysPerWeek = 5) => day - (7 - daysPerWeek) * Math.floor((day - 1) / 7);

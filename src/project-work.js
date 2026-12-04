@@ -72,7 +72,7 @@ export function projectWorkDeck(seed, fundamentals = false, fullFirstDay = false
     const selections = { beginner, knowledge: [first, second], legacy: [third, fourth], operations: [fifth, sixth, seventh], intermediate, advanced };
     const slots = ruleset >= CODE_SHIFT_RULESET ? SURVIVAL_WORK_SLOTS : ruleset >= DAILY_ASSIGNMENT_RULESET ? DAILY_WORK_SLOTS : LEGACY_WORK_SLOTS;
     return slots.map(({ day, pool, index, afterLunch, key: fixedKey }) => {
-      if (ruleset >= LEVEL_BANK_RULESET) return { day, key: dailyProblem(seed, day) };
+      if (ruleset >= LEVEL_BANK_RULESET) return { day, key: dailyProblem(seed, day, undefined, ruleset) };
       if (ruleset >= SHUFFLED_JOBS_RULESET && (day === 2 || day === 3)) return { day, key: storyProblem(seed, day === 2 ? "demo" : "rush") };
       if (ruleset >= RECEIPT_WEEK_RULESET && day === 2) return { day, key: "code:demo-discount" };
       if (ruleset >= RECEIPT_WEEK_RULESET && day === 3) return { day, key: "code:coupon-shipping" };

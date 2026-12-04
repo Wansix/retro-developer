@@ -1,5 +1,6 @@
 // Stable identifiers are part of saved games. Each problem combines an order
 // calculation with a settlement policy (levels 1–2) or a reporting query (3–10).
+import { DISTINCT_BANK_RULESET } from "./records-schema.js";
 import { seededShuffle } from "./seeded.js";
 
 const measures = [
@@ -199,17 +200,28 @@ function solution(level, measure, policy, lang) {
     ).split("\n"),
   ];
 }
-export const levelKey = (level, index) => "code:orderbook-" + level + "-" + index;
+const revised = new Set(["3-32", "7-17", "7-77", "7-87", "7-88", "7-97"]);
+export function levelKey(level, index, ruleset = DISTINCT_BANK_RULESET) {
+  const slot = level + "-" + index;
+  return "code:orderbook-" + slot + (ruleset >= DISTINCT_BANK_RULESET && revised.has(slot) ? "-b" : "");
+}
 export function levelTemplate(key) {
-  const match = /^code:orderbook-(10|[1-9])-(0|[1-9]\d?)$/.exec(key);
+  const match = /^code:orderbook-(10|[1-9])-(0|[1-9]\d?)(-b)?$/.exec(key);
   if (!match) return;
   const level = Number(match[1]),
     index = Number(match[2]);
   const measure = measures[Math.floor(index / 10)];
-  const policy =
+  if (match[3] && !revised.has(level + "-" + index)) return;
+  let policy =
     level === 2 && index % 10 === 0
       ? ["소량 접수", "a가 기준 c 이하인 전표", "a <= c", (a, b, c) => a <= c]
       : (level === 1 ? settlements : filters)[index % 10];
+  if (match[3]) {
+    policy =
+      index % 10 === 8
+        ? ["세 칸 선반", "b가 3의 배수인 전표", "b % 3 == 0", (a, b) => b % 3 === 0]
+        : ["묶음 배송", "b가 3 이상인 전표", "b >= 3", (a, b) => b >= 3];
+  }
   const title = [level === 2 ? (index < 50 ? "시연대" : "수령대") : null, measure[0], policy[0], queries[level]?.[0]]
     .filter(Boolean)
     .join(" · ");
@@ -312,7 +324,7 @@ export function levelTemplate(key) {
 
 export const dayLevels = [1, 2, 3, 3, 4, 5, 5, 6, 7, 8, 9, 10];
 const orders = new Map();
-export function dailyProblem(seed, day, route = "demo") {
+export function dailyProblem(seed, day, route = "demo", ruleset = DISTINCT_BANK_RULESET) {
   const level = dayLevels[day - 1],
     series = Math.floor(seed / 100),
     turn = seed % 100;
@@ -331,10 +343,10 @@ export function dailyProblem(seed, day, route = "demo") {
   }
   if (day === 2) {
     const half = orders.get(key).filter((index) => (route === "pickup" ? index >= 50 : index < 50));
-    return levelKey(level, half[turn % 50]);
+    return levelKey(level, half[turn % 50], ruleset);
   }
   const offset = dayLevels.indexOf(level) === day - 1 ? 0 : 50;
-  return levelKey(level, orders.get(key)[(turn + offset) % 100]);
+  return levelKey(level, orders.get(key)[(turn + offset) % 100], ruleset);
 }
 export function nextBankSeed(previous, random) {
   if (Number.isInteger(previous) && previous >= 0 && previous < 4294967200)

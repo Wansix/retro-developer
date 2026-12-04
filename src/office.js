@@ -59,7 +59,7 @@ const MIDDAY_REPORT_MINUTES = 15;
 const COFFEE_MINUTES = 15;
 const WORK_LOG_MINUTES = 15;
 const receiptWeek = s => s.ruleset >= RECEIPT_WEEK_RULESET;
-export const rushJob = s => s.ruleset >= LEVEL_BANK_RULESET ? dailyProblem(s.seed, 3) : s.ruleset >= SHUFFLED_JOBS_RULESET ? storyProblem(s.seed, "rush") : "code:coupon-shipping";
+export const rushJob = s => s.ruleset >= LEVEL_BANK_RULESET ? dailyProblem(s.seed, 3, undefined, s.ruleset) : s.ruleset >= SHUFFLED_JOBS_RULESET ? storyProblem(s.seed, "rush") : "code:coupon-shipping";
 const reportStart = s => receiptWeek(s) && s.shift === 3 ? WORK_END : WORK_END - (isFriday(s.day) ? 95 : 45);
 
 function officeMinutes(s, phase = s.phase) {
@@ -82,8 +82,8 @@ export const projectDay = (s, day = s.day) => hasShortProject(s) ? workdayForCal
 const projectLimit = s => hasSurvival(s) ? SURVIVAL.deadline : hasShortProject(s) ? projectCalendarDay(s, PROJECT_WORKDAYS) : TOTAL_DAYS;
 function assignedWork(s, key) {
   if (key === OPENING_WORK && s.ruleset >= CODE_SHIFT_RULESET)
-    key = s.ruleset >= LEVEL_BANK_RULESET ? dailyProblem(s.seed, 1) : s.ruleset >= SHUFFLED_JOBS_RULESET ? storyProblem(s.seed, "opening") : "code:order-total";
-  if (key === DEPLOYMENT_WORK && s.ruleset >= SHUFFLED_JOBS_RULESET) key = s.ruleset >= LEVEL_BANK_RULESET ? dailyProblem(s.seed, 12) : storyProblem(s.seed, "final");
+    key = s.ruleset >= LEVEL_BANK_RULESET ? dailyProblem(s.seed, 1, undefined, s.ruleset) : s.ruleset >= SHUFFLED_JOBS_RULESET ? storyProblem(s.seed, "opening") : "code:order-total";
+  if (key === DEPLOYMENT_WORK && s.ruleset >= SHUFFLED_JOBS_RULESET) key = s.ruleset >= LEVEL_BANK_RULESET ? dailyProblem(s.seed, 12, undefined, s.ruleset) : storyProblem(s.seed, "final");
   return makeWork(key, s.seed, s.language);
 }
 export const currentMission = s => hasWorkContent(s)
@@ -1302,7 +1302,7 @@ export function act(s, id) {
       } else if (id === "follow-demo" || id === "follow-pickup") {
         const pickup = id === "follow-pickup";
         s.memory.receiptRoute = pickup ? "pickup" : "demo";
-        s.workOrder.find(entry => entry.day === 2).key = s.ruleset >= LEVEL_BANK_RULESET ? dailyProblem(s.seed, 2, s.memory.receiptRoute) : s.ruleset >= SHUFFLED_JOBS_RULESET ? storyProblem(s.seed, s.memory.receiptRoute) : pickup ? "code:pickup-receipt" : "code:demo-discount";
+        s.workOrder.find(entry => entry.day === 2).key = s.ruleset >= LEVEL_BANK_RULESET ? dailyProblem(s.seed, 2, s.memory.receiptRoute, s.ruleset) : s.ruleset >= SHUFFLED_JOBS_RULESET ? storyProblem(s.seed, s.memory.receiptRoute) : pickup ? "code:pickup-receipt" : "code:demo-discount";
         s.effects = [pickup ? "손님이 돌려받은 500원과 영수증을 챙겼다. 내일 이 대리와 수령대 업무를 살펴본다." : "영업팀이 내 영수증을 보고 다른 기능도 보여 달란다. 내일 김 과장과 매장 기능을 시연한다."];
       } else if (id === "read-orders") {
         spendTime(s, s.remaining);

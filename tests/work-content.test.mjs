@@ -1,3 +1,4 @@
+import { dailyProblem } from "../src/level-bank.js";
 import { storyProblem } from "../src/shop-bank.js";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -1086,7 +1087,7 @@ test("already settled odd seconds are not rounded up twice on retry", () => {
   assert.equal(codingCost(old), 13);
 });
 
-for (const ruleset of [22, 23]) test("receipt branches, handoff, rescheduling and delivery in ruleset " + ruleset, () => {
+for (const ruleset of [22, 23, 24, 25]) test("receipt branches, handoff, rescheduling and delivery in ruleset " + ruleset, () => {
   const seed = ruleset === 22 ? 3 : 1562;
   const first = newRun(seed, undefined, ruleset, "assembly");
   step(first, "stack-none", "arrive", "promise-standard");
@@ -1097,7 +1098,7 @@ for (const ruleset of [22, 23]) test("receipt branches, handoff, rescheduling an
   for (const [route, job] of [["follow-demo", "code:demo-discount"], ["follow-pickup", "code:pickup-receipt"]]) {
     const s = structuredClone(first);
     step(s, route, "next", "reportBrief", "leave", "arrive", "scrumQuick");
-    assert.equal(currentMission(s).id, ruleset === 22 ? job : storyProblem(seed, route.slice(7)));
+    assert.equal(currentMission(s).id, ruleset >= 24 ? dailyProblem(seed, 2, route.slice(7), ruleset) : ruleset === 22 ? job : storyProblem(seed, route.slice(7)));
     assert.deepEqual(normalizeCheckpoint({ state: s }).state, s);
     step(s, "promise-standard");
     assert.ok(submitSolution(s));
@@ -1124,7 +1125,7 @@ for (const ruleset of [22, 23]) test("receipt branches, handoff, rescheduling an
     const attend = structuredClone(late);
     step(attend, "attend-demo", "leave", "arrive", "scrumQuick");
     assert.equal(attend.shift, 4);
-    assert.equal(currentMission(attend).id, ruleset === 22 ? "code:coupon-shipping" : storyProblem(seed, "rush"));
+    assert.equal(currentMission(attend).id, ruleset >= 24 ? dailyProblem(seed, 3, undefined, ruleset) : ruleset === 22 ? "code:coupon-shipping" : storyProblem(seed, "rush"));
     assert.ok(survivalAdvance(attend, run => run.ending));
     assert.equal(attend.progress, 12);
     step(late, "send-lee");
