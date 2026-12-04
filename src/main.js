@@ -25,7 +25,8 @@ import { SCRUM_REPORTS } from "./scrum.js";
 import { initRecords, openRecords, syncRecord } from "./records.js";
 import { dialogueLine, initDialogueSound, playDeadlineCue, playFootsteps, typeDialogue } from "./dialogue.js";
 import { playIntro } from "./intro.js";
-import { STORY_POOLS, drawStorySeed, recordStoryDraw, storyProblem } from "./shop-bank.js";
+import { nextBankSeed } from "./level-bank.js";
+import { STORY_POOLS, recordStoryDraw, storyProblem } from "./shop-bank.js";
 import { DEPLOYMENT_WORK, OPENING_WORK, PROJECT_GOAL } from "./project-work.js";
 import { LANGUAGES } from "./office-languages.js";
 import { mountOfficePresence } from "./office-presence.js";
@@ -1021,7 +1022,7 @@ function renderCoding() {
   $("editor-file").htmlFor = assembling ? "" : "editor";
   if (shownMission !== mission.id) {
     shownMission = mission.id;
-    $("mission-title").textContent = mission.title;
+    $("mission-title").textContent = mission.level ? mission.notice : mission.title;
     $("mission-req").textContent = assembling && mission.id === MISSIONS[0].id ?
       "Hello, World!가 출력되도록 코드 조각을 골라 배치하세요." : mission.requirement;
     $("mission-expected").textContent = mission.expectedOut;
@@ -1125,7 +1126,7 @@ function renderWorkChallenge() {
   if (shownChallenge !== mission.id) {
     shownChallenge = mission.id;
     $("challenge-type").textContent = WORK_TYPES[mission.type];
-    $("challenge-title").textContent = mission.title;
+    $("challenge-title").textContent = mission.level ? mission.notice : mission.title;
     $("challenge-brief").textContent = mission.brief;
     $("challenge-hint").textContent = mission.hint;
     $("challenge-feedback").textContent = "";
@@ -1179,7 +1180,7 @@ function submitChallenge(answer) {
 const STORY_HISTORY_KEY = "retro-shop-draw-history-v1";
 let lastDrawRecorded;
 function rememberOpenedProblem() {
-  if (state.ruleset < SHUFFLED_JOBS_RULESET || !state.task) return;
+  if (state.ruleset !== SHUFFLED_JOBS_RULESET || !state.task) return;
   const stamp = state.id + "/" + state.activeWork;
   if (lastDrawRecorded === stamp) return;
   lastDrawRecorded = stamp;
@@ -1711,7 +1712,9 @@ $("mode-form").onsubmit = async event => {
   if (!isPlayMode(mode)) return;
   $("mode-confirm").disabled = true;
   for (const field of event.currentTarget.elements) if (field.type === "radio") field.disabled = true;
-  const seed = drawStorySeed(loadLocal(STORY_HISTORY_KEY), () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32);
+  const drawKey = "retro-level-bank-seed-v1";
+  const seed = nextBankSeed(loadLocal(drawKey), () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32);
+  saveLocal(drawKey, seed);
   const run = newRun(seed, undefined, RULESET, mode);
   if ($("relaxed-timer").checked) enableRelaxed(run);
   saveLocal(RUN_KEY, { state: run });

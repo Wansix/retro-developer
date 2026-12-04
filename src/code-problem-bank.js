@@ -1,3 +1,4 @@
+import { levelTemplate } from "./level-bank.js";
 import { SHOP_JOBS } from "./shop-bank.js";
 import { CODE_PROBLEMS } from "./code-problems.js";
 import { seedValue, seededShuffle } from "./seeded.js";
@@ -40,7 +41,7 @@ function pythonLiteral(value) {
 }
 
 export function materializeProblem(id, seed, language = "python") {
-  const template = problems.get(id);
+  const template = problems.get(id) ?? levelTemplate(id);
   if (!template) return;
   const { difficulty, signature, title, tags, brief, contract, hint } = template;
   const { reward } = DIFFICULTIES[difficulty];
@@ -55,6 +56,7 @@ export function materializeProblem(id, seed, language = "python") {
   const example = cases.public[0];
   const work = {
     id, type: "code", fromBank: true, title, notice: title,
+    ...(template.level ? { level: template.level, notice: "난이도 " + template.level + " · " + title } : {}),
     boss: "신입, ‘" + title + "’ 건이야. 작업 범위는 편집기 옆에 적어 뒀어.",
     brief, difficulty, difficultyLabel: label, tags, minutes, estimate: formatMinutes(minutes), reward,
     ...(template.fundamentals ? { fundamentals: true } : {}),

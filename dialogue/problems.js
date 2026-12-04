@@ -1,4 +1,3 @@
-import { DEPLOYMENT_WORK } from "../src/project-work.js";
 import { LANGUAGES } from "../src/office-languages.js";
 import { makeWork, WORK_TYPES } from "../src/work-missions.js";
 import { SURVIVAL, standardTaskMinutes } from "../src/survival.js";
@@ -36,25 +35,25 @@ function timing(slots) {
 }
 
 function detail(entry) {
-  const work = makeWork(entry.key, previewSeed, language.value);
+  const work = entry.work;
   const card = element("details", null, "problem-card");
   const summary = element("summary");
-  summary.append(element("strong", work.type === "quiz" ? work.notice : work.title), element("span", timing(entry.slots), "problem-time"));
+  summary.append(element("strong", work.title), element("span", timing(entry.slots), "problem-time"));
   card.append(summary);
+  card.addEventListener("toggle", () => {
+    if (card.open && !card.querySelector(".problem-detail")) fillDetail(card, entry);
+  });
+  return card;
+}
+
+function fillDetail(card, entry) {
+  const work = makeWork(entry.key, previewSeed, language.value);
   const body = element("div", null, "problem-detail");
-  if (work.type === "quiz") body.append(element("h4", work.title));
   const estimate = entry.slots.length ? formatMinutes(standardTaskMinutes(work)) : work.estimate;
   const basics = [WORK_TYPES[work.type], work.fundamentals ? "한 줄 문법" : null, estimate ? `기준 예상 ${estimate}` : null,
     ...(work.tags ?? [])].filter(Boolean);
   body.append(element("p", basics.join(" · "), "bank-note"));
-  if (entry.key === DEPLOYMENT_WORK) body.append(element("p", entry.slots[0].label));
-  if (work.brief) body.append(element("p", work.brief));
   if (work.requirement) body.append(element("p", work.requirement));
-  if (work.choices) {
-    const list = element("ul");
-    list.append(...work.choices.map(choice => element("li", choice)));
-    body.append(list);
-  }
   if (work.starter) body.append(element("h4", LANGUAGES[language.value].file + " 시작 코드"), element("pre", work.starter));
   if (work.publicExamples?.length) {
     body.append(element("h4", "공개 테스트 예시"), element("pre", work.publicExamples.join("\n")));
@@ -101,7 +100,7 @@ function buildSchedule() {
     rows.push(row);
   }
   $("problem-schedule-days").replaceChildren(...rows);
-  day.add(new Option("현재 새 게임에서 미출제", "unused"));
+
 }
 
 for (const [id, label] of Object.entries(PROBLEM_GROUPS)) difficulty.add(new Option(label, id));
