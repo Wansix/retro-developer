@@ -10,19 +10,19 @@ export const WORK_TYPES = {
 const QUIZZES = [
   ["HTTP 상태 코드", "없는 상품 페이지를 요청했을 때 보통 어떤 HTTP 응답이 돌아오나요?",
     ["200 OK", "404 Not Found", "500 Internal Server Error"], 1,
-    "주소에 해당하는 페이지를 찾지 못했다는 응답이에요.", "404는 서버가 요청한 리소스를 찾지 못했다는 뜻이에요."],
+    "주소에 해당하는 페이지를 찾지 못했다는 응답이에요.", "404는 서버가 요청한 리소스를 찾지 못했다는 뜻이에요.", "손님이 찜해 둔 상품이 내려갔대. 그 주소로 들어가면 뭐가 뜨는지 봐 줄래?"],
   ["네트워크 주소록", "브라우저가 example.com에 접속하려고 할 때 이름을 IP 주소로 찾는 데 쓰는 것은?",
     ["FTP", "HTML", "DNS"], 2,
-    "전화번호부처럼 이름으로 주소를 찾아 주는 역할이에요.", "DNS는 도메인 이름에 연결된 IP 주소를 조회하는 데 쓰여요."],
+    "전화번호부처럼 이름으로 주소를 찾아 주는 역할이에요.", "DNS는 도메인 이름에 연결된 IP 주소를 조회하는 데 쓰여요.", "가게 주소는 맞게 쳤다는데 접속이 안 된대. 어디부터 확인할까?"],
   ["상품 테이블 조회", "상품 테이블의 데이터를 읽기만 하려면 어떤 SQL 명령을 쓰나요?",
     ["SELECT", "DELETE", "UPDATE"], 0,
-    "조회는 저장된 데이터를 바꾸지 않아요.", "SELECT는 조회, DELETE는 삭제, UPDATE는 변경에 쓰여요."],
+    "조회는 저장된 데이터를 바꾸지 않아요.", "SELECT는 조회, DELETE는 삭제, UPDATE는 변경에 쓰여요.", "상품 목록만 좀 뽑아 줘. 가격은 손대면 안 돼."],
   ["고객 문의 순번", "먼저 접수된 문의부터 처리하려면 어떤 자료구조가 어울리나요?",
     ["스택", "큐", "집합"], 1,
-    "은행 번호표처럼 먼저 들어온 사람이 먼저 나가요.", "큐는 일반적으로 먼저 넣은 항목을 먼저 꺼내는 FIFO 구조예요."],
+    "은행 번호표처럼 먼저 들어온 사람이 먼저 나가요.", "큐는 일반적으로 먼저 넣은 항목을 먼저 꺼내는 FIFO 구조예요.", "어제 온 문의가 오늘 온 것 밑에 묻혔어. 먼저 온 손님부터 보게 해 줄래?"],
   ["할인율 자료형", "파이썬에서 0.15는 어떤 자료형인가요?",
     ["문자열 str", "정수 int", "부동소수점 float"], 2,
-    "따옴표로 둘러싸이지 않은 소수예요.", "파이썬에서 소수점을 포함한 이 숫자 리터럴은 float예요."],
+    "따옴표로 둘러싸이지 않은 소수예요.", "파이썬에서 소수점을 포함한 이 숫자 리터럴은 float예요.", "할인율에 소수점을 찍었더니 말이 많네. 이 값은 뭘로 다루지?"],
 ];
 
 const OPTIONAL_QUIZ_PREFIX = "optional:quiz:";
@@ -34,8 +34,8 @@ export function optionalWorkOrder(seed) {
 }
 
 function quizWork(work, index) {
-  const [title, brief, choices, correct, hint, explanation] = QUIZZES[index];
-  return { ...work, title, brief, choices, correct, hint, explanation };
+  const [title, brief, choices, correct, hint, explanation, request] = QUIZZES[index];
+  return { ...work, title, brief, choices, correct, hint, explanation, request };
 }
 
 const NEW_WORK = {

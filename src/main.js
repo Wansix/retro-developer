@@ -751,6 +751,12 @@ function firstDayLesson() {
     return officeCopy("firstOvertime");
   }
   if (state.phase !== "morning") return null;
+  const lastMove = state.moves.at(-1);
+  if (lastMove === "midday-report") {
+    return state.reportedWork === 1 ? officeCopy("firstMorningReport") :
+      officeCopy("morningReportUpdate", { count: state.reportedWork });
+  }
+  if (lastMove === "coffee") return officeCopy("morningCoffee");
   if (state.activeWork && state.solvedToday) return officeCopy("firstDeferred");
   if (state.solvedToday && (state.workDoneToday ?? 1) === 1) {
     if (state.moves.at(-1) === "code-delegate") return officeCopy("firstDelegated");
@@ -854,7 +860,8 @@ function takeOfficeAction(id) {
     return;
   }
   if (id.startsWith("stack-")) preloadCpp();
-  renderOffice(true, { reaction: id === "coffee" ? "coffee" : null });
+  const morningCoffee = isTutorial(state) && state.phase === "morning";
+  renderOffice(true, { reaction: id === "coffee" && !morningCoffee ? "coffee" : null });
   if (id === "tutorialHelp") intranet.openHome();
   if (id === "stay" || id === "saturday-meal") companion.emit("overtime");
   if (id === "leave") companion.emit("leave");
@@ -1209,7 +1216,7 @@ function renderOffice(focus = false, { reaction } = {}) {
     bossSay(hasSurvival(state) ? (state.deliverySubmitted ? officeCopy("satDelivered") :
       officeCopy("satLunch")) : officeCopy("satLeaveOld"));
   } else if (hasSurvival(state) && !state.task && !state.solvedToday && isCoding(state.phase) && currentMission(state)) {
-    bossSay(hasFixedTime(state) ? "업무 내용을 확인하고 시작해." : officeCopy("estimate"));
+    bossSay(hasFixedTime(state) ? (currentMission(state).request ?? "업무 내용을 확인하고 시작해.") : officeCopy("estimate"));
   } else if (scene) {
     playOfficeScene(scene);
   } else if (state.phase === "arrive") {
