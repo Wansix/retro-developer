@@ -1,4 +1,5 @@
 import { hasSurvival, hasWorkFollowup, SURVIVAL } from "./survival.js";
+import { DAILY_ASSIGNMENT_RULESET } from "./records-schema.js";
 import { problemDeck, problemKeys } from "./code-problem-bank.js";
 import { FUNDAMENTAL_DAYS } from "./code-fundamentals.js";
 import { seedValue, seededShuffle } from "./seeded.js";
@@ -14,7 +15,7 @@ const WORK_POOLS = {
 };
 const fundamentalsForDay = (day, index) => FUNDAMENTAL_DAYS[day - 1][index].map(problem => "code:" + problem.id);
 
-export const SURVIVAL_WORK_SLOTS = [
+const LEGACY_WORK_SLOTS = [
   { day: 1, pool: "knowledge", index: 0, afterLunch: true },
   { day: 2, pool: "fundamentals", index: 0 },
   { day: 2, pool: "fundamentals", index: 1 },
@@ -31,19 +32,39 @@ export const SURVIVAL_WORK_SLOTS = [
   { day: 11, pool: "advanced", index: 1 },
 ];
 
-export function survivalSlotCandidates({ day, pool, index }) {
+// The opening and final deployment are assigned separately on days 1 and 12.
+export const SURVIVAL_WORK_SLOTS = [
+  { day: 2, pool: "fundamentals", index: 0 },
+  { day: 3, pool: "fundamentals", index: 1 },
+  { day: 4, pool: "beginner", index: 0 },
+  { day: 5, pool: "intermediate", index: 0 },
+  { day: 6, key: "qa" },
+  { day: 7, pool: "intermediate", index: 1 },
+  { day: 8, pool: "intermediate", index: 2 },
+  { day: 9, pool: "advanced", index: 0 },
+  { day: 10, key: "design" },
+  { day: 11, pool: "advanced", index: 1 },
+];
+
+export const projectWorkGoal = state => state.ruleset >= DAILY_ASSIGNMENT_RULESET
+  ? SURVIVAL_WORK_SLOTS.length + 2 : PROJECT_GOAL.work;
+
+export function survivalSlotCandidates({ day, pool, index, key }) {
+  if (key) return [key];
   if (pool === "fundamentals") return fundamentalsForDay(day, index);
   return WORK_POOLS[pool] ?? problemKeys(pool);
 }
 
-export function projectWorkDeck(seed, fundamentals = false, fullFirstDay = false, survival = false) {
+export function projectWorkDeck(seed, fundamentals = false, fullFirstDay = false, survival = false, ruleset = 0) {
   const [beginner, intermediate, advanced] = problemDeck(seed);
   const [first, second] = seededShuffle(WORK_POOLS.knowledge, seed, 746);
   const [third, fourth] = seededShuffle(WORK_POOLS.legacy, seed, 747);
   const [fifth, sixth, seventh] = seededShuffle(WORK_POOLS.operations, seed, 748);
   if (survival) {
-    const selections = { knowledge: [first, second], legacy: [third, fourth], operations: [fifth, sixth, seventh], intermediate, advanced };
-    return SURVIVAL_WORK_SLOTS.map(({ day, pool, index, afterLunch }) => {
+    const selections = { beginner, knowledge: [first, second], legacy: [third, fourth], operations: [fifth, sixth, seventh], intermediate, advanced };
+    const slots = ruleset >= DAILY_ASSIGNMENT_RULESET ? SURVIVAL_WORK_SLOTS : LEGACY_WORK_SLOTS;
+    return slots.map(({ day, pool, index, afterLunch, key: fixedKey }) => {
+      if (fixedKey) return { day, key: fixedKey };
       const choices = pool === "fundamentals" ? fundamentalsForDay(day, index) : selections[pool];
       const key = pool === "fundamentals" ? choices[seedValue(seed, 874 + (day - 1) * 3 + index) % choices.length] : choices[index];
       return { day, key, ...(afterLunch ? { afterLunch: true } : {}) };
@@ -72,10 +93,10 @@ export function projectWorkDeck(seed, fundamentals = false, fullFirstDay = false
 
 export function nextProjectWork(state) {
   if (hasSurvival(state)) {
-    if (state.progress >= PROJECT_GOAL.work - 1) {
+    if (state.progress >= projectWorkGoal(state) - 1) {
       return !state.deliverySubmitted && state.shift === SURVIVAL.deliveryShift && !state.scope ? DEPLOYMENT_WORK : null;
     }
-  } else if (!state.deliverySubmitted && state.shift >= PROJECT_GOAL.deploymentDay && state.progress >= PROJECT_GOAL.work - 1) {
+  } else if (!state.deliverySubmitted && state.shift >= PROJECT_GOAL.deploymentDay && state.progress >= projectWorkGoal(state) - 1) {
     return DEPLOYMENT_WORK;
   }
   const openingDone = hasWorkFollowup(state) && state.shift === 1 && state.phase === "morning" && state.finishedWork.includes(OPENING_WORK);
@@ -84,5 +105,5 @@ export function nextProjectWork(state) {
 }
 
 export function projectReady(state, score = state.score) {
-  return state.deliverySubmitted && state.progress >= PROJECT_GOAL.work && (hasSurvival(state) ? state.hp > 0 : score >= PROJECT_GOAL.score) && state.scope === 0;
+  return state.deliverySubmitted && state.progress >= projectWorkGoal(state) && (hasSurvival(state) ? state.hp > 0 : score >= PROJECT_GOAL.score) && state.scope === 0;
 }

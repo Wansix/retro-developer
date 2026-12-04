@@ -61,6 +61,8 @@ export const OFFICE_COPY = {
   firstOvertime: ["첫 출근 · 야근 선택", "boss", "더 한다고? 알았어. 컵라면은 비품 창고에 있어."],
   firstDelegated: ["첫 업무를 이 대리에게 넘겼을 때", "boss", "이 대리가 끝냈어. 다음에 비슷한 거 들어오면 같이 봐."],
   firstPassed: ["첫 업무 검수 통과", "boss", "첫 검수 통과야. 손 좀 풀렸으면 다음 일도 하나 줄게."],
+  morningAfterLunch: ["첫 점심 다음 날 · 사내 게시판", "lee", "어제 밥 먹을 때 얘기한 게시판 기억나요? 오늘 건은 거기 실무 메모도 있어요."],
+  firstShiftDone: ["첫날 업무 완료 · 점심", "boss", "첫날부터 식은 밥 먹을 순 없지. 신입, 밥 먹으러 가자."],
   firstPassedLunch: ["첫 출근 · 오전 검수 통과", "boss", "첫 검수 통과야. 다음 일은 점심 먹고 오면 줄게."],
   firstMorningReport: ["첫날 첫 중간보고", "boss", "첫 건은 여기 적어 둘게. 정 부장님이 물으면 내가 얘기할게."],
   morningReportUpdate: ["첫날 후속 중간보고", "boss", "어디 보자… 오늘 {count}건. 내 수첩에도 그렇게 적혀 있어."],

@@ -4,7 +4,7 @@ import { DEBUG_PASS_MOVE, act, canSubmit, codingCost, currentMission, deferWork,
 import { replayProgress, firstDayReportSummary, hasAfternoonWork, nextAssignment } from "../src/office.js";
 import { MINE_BREAK_COST, MINE_WARNING_SECONDS, mineNeighbors } from "../src/mines.js";
 import { gradeWork, makeWork, WORK_TYPES, workOrder } from "../src/work-missions.js";
-import { OPTIONAL_WORK_RULESET, SATURDAY_SHIFT_RULESET, formatDate, LANGUAGE_ASSIGNMENT_RULESET, OFFICE_CLOCK_RULESET, PROBLEM_BANK_RULESET, SHORT_PROJECT_RULESET, WORK_CONTENT_RULESET } from "../src/records-schema.js";
+import { GUIDED_WORK_RULESET, OPTIONAL_WORK_RULESET, SATURDAY_SHIFT_RULESET, formatDate, LANGUAGE_ASSIGNMENT_RULESET, OFFICE_CLOCK_RULESET, PROBLEM_BANK_RULESET, SHORT_PROJECT_RULESET, WORK_CONTENT_RULESET } from "../src/records-schema.js";
 import { DEPLOYMENT_WORK, PROJECT_GOAL, nextProjectWork, projectReady } from "../src/project-work.js";
 import { healthVisible, stressVisible, taskCostBeforeSpeed, stressPenalty, SURVIVAL, WORK_FOLLOWUP_RULESET } from "../src/survival.js";
 import { LANGUAGES, assignedLanguage } from "../src/office-languages.js";
@@ -580,7 +580,7 @@ test("completion choices spend time, noon carries the active job and draft, and 
 
 test("saved morning time buys extra submissions while older proofs keep their original shift", () => {
   function afterTwo(elapsed, ruleset) {
-    const run = newRun(3, undefined, ruleset);
+    const run = newRun(3, undefined, ruleset ?? GUIDED_WORK_RULESET);
     step(run, "stack-none", "arrive", "promise-standard");
     assert.ok(recordTaskTime(run, elapsed));
     assert.ok(submitSolution(run));
@@ -669,7 +669,7 @@ test("saved morning time buys extra submissions while older proofs keep their or
 });
 
 test("the afternoon outlook has no assignment once every available check is done", () => {
-  const run = newRun(3);
+  const run = newRun(3, undefined, GUIDED_WORK_RULESET);
   step(run, "stack-none", "arrive", "promise-standard");
   assert.ok(submitSolution(run));
   for (let i = 0; i < 5; i++) {
@@ -687,7 +687,7 @@ test("the afternoon outlook has no assignment once every available check is done
 });
 
 test("deferring the second job offers a single action to finish the morning", () => {
-  const run = newRun(3);
+  const run = newRun(3, undefined, GUIDED_WORK_RULESET);
   step(run, "stack-none", "arrive", "promise-standard");
   assert.ok(submitSolution(run));
   step(run, "midday-report", "coffee", "nextWork", "promise-standard");
@@ -710,7 +710,7 @@ test("deferring the second job offers a single action to finish the morning", ()
 });
 
 test("writing work notes reaches noon without discarding an unaffordable task timer or draft", () => {
-  const run = newRun(3);
+  const run = newRun(3, undefined, GUIDED_WORK_RULESET);
   step(run, "stack-none", "arrive", "promise-standard");
   assert.ok(submitSolution(run));
   step(run, "midday-report", "coffee", "nextWork", "promise-standard");
@@ -816,12 +816,33 @@ function survivalAdvance(run, until, style = "no-overtime") {
   return weekend;
 }
 
+test("new hires get one daily assignment, with coding on ten of twelve shifts", () => {
+  for (const mode of ["assembly", "real_coding"]) {
+    for (const seed of [0, 3, 417, 2026]) {
+      const run = newRun(seed, undefined, undefined, mode);
+      assert.deepEqual(run.workOrder.map(entry => entry.day), [2,3,4,5,6,7,8,9,10,11]);
+      assert.equal(run.workOrder.filter(entry => entry.key.startsWith("code:")).length, 8);
+      assert.equal(new Set(run.workOrder.map(entry => entry.key)).size, 10);
+      step(run, "stack-none", "arrive", "promise-standard");
+      assert.ok(submitSolution(run));
+      assert.deepEqual(options(run).map(action => action.id), ["finish-morning"]);
+      const sitsWithLee = mode === "assembly";
+      step(run, "finish-morning", sitsWithLee ? "lunch-lee" : "rest");
+      assert.equal(Boolean(run.memory.metLeeAtLunch), sitsWithLee);
+      assert.equal(run.phase, "afternoon");
+      assert.equal(nextAssignment(run), null);
+      assert.equal(healthVisible(run), true);
+      assert.deepEqual(normalizeCheckpoint({ state: run }).state, run);
+    }
+  }
+});
+
 test("the updated work loop reaches final Saturday delivery and replays", () => {
   const run = newRun(417);
   assert.equal(survivalAdvance(run, state => state.ending), true);
   assert.equal(run.completedDay, 13);
-  assert.equal(run.progress, 16);
-  assert.equal(new Set(run.finishedWork).size, 16);
+  assert.equal(run.progress, 12);
+  assert.equal(new Set(run.finishedWork).size, 12);
   assert.deepEqual(replayRun(run), recordFor(run));
 });
 
@@ -989,7 +1010,7 @@ test("decisions carried from first week create handoff costs and a documented cu
 });
 
 test("first-day vitals appear in order and only afternoon work pays the stress surcharge", () => {
-  const s = newRun(3);
+  const s = newRun(3, undefined, GUIDED_WORK_RULESET);
   step(s, "stack-none", "arrive", "promise-standard");
   assert.equal(healthVisible(s), false);
   assert.equal(stressVisible(s), false);

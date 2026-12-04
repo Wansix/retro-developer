@@ -20,7 +20,7 @@ import { mountIntranet } from "./intranet-ui.js";
 
 import { newCompanionState } from "./comdori-commentary.js";
 import { mountOfficeCompanion } from "./comdori-companion.js";
-import { GUIDED_WORK_RULESET, FIRST_RULESET, METRICS, RULESET, PROJECT_WORKDAYS, TOTAL_DAYS, formatDate, formatMetric, formatMinutes, formatSeconds, internetRecordRows } from "./records-schema.js";
+import { DAILY_ASSIGNMENT_RULESET, GUIDED_WORK_RULESET, FIRST_RULESET, METRICS, RULESET, PROJECT_WORKDAYS, TOTAL_DAYS, formatDate, formatMetric, formatMinutes, formatSeconds, internetRecordRows } from "./records-schema.js";
 import { SCRUM_REPORTS } from "./scrum.js";
 import { initRecords, openRecords, syncRecord } from "./records.js";
 import { dialogueLine, initDialogueSound, playDeadlineCue, playFootsteps, typeDialogue } from "./dialogue.js";
@@ -661,6 +661,7 @@ function phaseStory() {
           return `${budget} ‘${offer.notice ?? offer.title}’에 ${formatMinutes(missing)}이 부족하다. ${handoff}`;
         }
         if (fullDay && phase === "morning") {
+          if (state.ruleset >= DAILY_ASSIGNMENT_RULESET && isTutorial(state) && state.workDoneToday) return "첫 업무를 마쳤다. 이제 점심을 먹으러 가자.";
           if (isHalfDay(state)) return `${budget} 토요일 배정분을 마쳤다. 정오까지 남은 일정을 정리한다.`;
           if (hasOptionalWork(state)) return `${budget} 지금 남은 시간에 시작할 수 있는 업무가 없다.`;
           if (hasWorkFollowup(state)) return `오전 배정 ${state.workDoneToday}건 완료. 다음 배정이 열릴 때까지 가능한 행동을 고르세요.`;
@@ -760,6 +761,7 @@ function firstDayLesson() {
   if (state.activeWork && state.solvedToday) return officeCopy("firstDeferred");
   if (state.solvedToday && (state.workDoneToday ?? 1) === 1) {
     if (state.moves.at(-1) === "code-delegate") return officeCopy("firstDelegated");
+    if (state.ruleset >= DAILY_ASSIGNMENT_RULESET) return officeCopy("firstShiftDone");
     return officeCopy(hasWorkFollowup(state) && nextAssignment(state) ? "firstPassedOffer" :
       hasSurvival(state) ? "firstPassedLunch" : "firstPassed");
   }
@@ -791,7 +793,7 @@ function currentLesson() {
 }
 
 function projectStatus() {
-  if (hasSurvival(state)) return `필수 업무 ${state.progress}/${PROJECT_GOAL.work}건 · 추가 일감 ${state.scope}건 · ${state.deliverySubmitted ? "배포 검수 완료" : "두 번째 토요일 최종 검수"}`;
+  if (hasSurvival(state)) return `필수 업무 ${state.progress}/${missionCount(state)}건 · 추가 일감 ${state.scope}건 · ${state.deliverySubmitted ? "배포 검수 완료" : "두 번째 토요일 최종 검수"}`;
   const delivery = state.deliverySubmitted ? "배포 검수 완료" : state.shift < PROJECT_GOAL.deploymentDay ?
     `배포 검수 ${PROJECT_GOAL.deploymentDay}일차부터` :
     state.progress < PROJECT_GOAL.work - 1 ? `업무 ${PROJECT_GOAL.work - 1}건 완료 시 배포 검수` : "배포 검수 대기";
@@ -1215,6 +1217,9 @@ function renderOffice(focus = false, { reaction } = {}) {
   } else if (isHalfDay(state) && state.phase === "leave") {
     bossSay(hasSurvival(state) ? (state.deliverySubmitted ? officeCopy("satDelivered") :
       officeCopy("satLunch")) : officeCopy("satLeaveOld"));
+  } else if (state.shift === 2 && state.phase === "morning" && state.memory?.metLeeAtLunch &&
+      state.moves.at(-1) === "scrumQuick" && !state.task && currentMission(state) && completedLessons(state) === 1) {
+    officeSay("lee", officeCopy("morningAfterLunch"));
   } else if (hasSurvival(state) && !state.task && !state.solvedToday && isCoding(state.phase) && currentMission(state)) {
     bossSay(hasFixedTime(state) ? (currentMission(state).request ?? "업무 내용을 확인하고 시작해.") : officeCopy("estimate"));
   } else if (scene) {
@@ -1274,7 +1279,7 @@ function showOfficeGuide() {
   $("guide-stress-copy").textContent = survival ? "60 이상이면 제출 +5분, 75 이상 +10분, 90 이상 +20분이에요. 휴식도 업무 시간을 써요." :
     "75 이상이면 제출에 10분이 더 걸려요. 지뢰찾기는 업무 시간을 써서 스트레스를 낮춰요.";
   $("guide-deadline-copy").textContent = survival ?
-    `3월 6~19일, ${SURVIVAL.calendarDays}일 동안 ${SURVIVAL.workdays}일 근무합니다. 3월 18일 토요일에 업무 ${PROJECT_GOAL.work}건과 추가 일감을 정리하고 최종 배포 검수를 통과하세요. D-2부터 체력을 써서 한 번 초집중할 수 있어요.` : hasChainedWork(state)
+    `3월 6~19일, ${SURVIVAL.calendarDays}일 동안 ${SURVIVAL.workdays}일 근무합니다. 3월 18일 토요일에 업무 ${missionCount(state)}건과 추가 일감을 정리하고 최종 배포 검수를 통과하세요. D-2부터 체력을 써서 한 번 초집중할 수 있어요.` : hasChainedWork(state)
     ? `10근무일 안에 업무 ${PROJECT_GOAL.work}건(배포 검수 포함)과 평가 ${PROJECT_GOAL.score}점을 채우고 추가 일감을 0건으로 만드세요.${hasSaturdayShift(state) ? " 토요일 오전도 근무일에 포함돼요." : ""}`
     : hasShortProject(state)
     ? `주말을 빼고 근무일 ${PROJECT_WORKDAYS}일 안에 프로젝트를 끝내세요.`

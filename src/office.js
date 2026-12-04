@@ -1,11 +1,11 @@
 import { isPlayMode, MODE_RULESET, playMode } from "./play-mode.js";
 import { ARCHITECTURE, AUTOMATION, CODE_REVIEW, DEPARTMENTS, ENDINGS, EXTRA_TICKETS, LUNCH, OFFICE_EVENTS, TICKETS } from "./office-content.js";
 import { MISSIONS } from "./missions.js";
-import { GUIDED_WORK_RULESET, CHAINED_WORK_RULESET, DIRECT_ASSIGNMENT_RULESET, FUNDAMENTALS_RULESET, LANGUAGE_ASSIGNMENT_RULESET, OFFICE_CLOCK_RULESET, OPTIONAL_WORK_RULESET, PROBLEM_BANK_RULESET, PROJECT_WORKDAYS, RULESET, SATURDAY_SHIFT_RULESET, SCRUM_RULESET, SHORT_PROJECT_RULESET, TOTAL_DAYS, WORK_CONTENT_RULESET, calendarDayForWorkday, formatMinutes, formatSeconds, workdayForCalendarDay } from "./records-schema.js";
+import { DAILY_ASSIGNMENT_RULESET, GUIDED_WORK_RULESET, CHAINED_WORK_RULESET, DIRECT_ASSIGNMENT_RULESET, FUNDAMENTALS_RULESET, LANGUAGE_ASSIGNMENT_RULESET, OFFICE_CLOCK_RULESET, OPTIONAL_WORK_RULESET, PROBLEM_BANK_RULESET, PROJECT_WORKDAYS, RULESET, SATURDAY_SHIFT_RULESET, SCRUM_RULESET, SHORT_PROJECT_RULESET, TOTAL_DAYS, WORK_CONTENT_RULESET, calendarDayForWorkday, formatMinutes, formatSeconds, workdayForCalendarDay } from "./records-schema.js";
 import { SCRUM_REPORTS, baseScrumMinutes, beginScrumDay, finishScrumDay, finishScrumRun, handleScrum, initScrum, markMorningDelivery } from "./scrum.js";
 import { makeWork, gradeWork, optionalWorkOrder, problemBankWorkOrder, shortWorkOrder, workOrder, WORK_TYPES } from "./work-missions.js";
 import { applyLeisure, award, canOpenLeisure, initLeisure } from "./mines.js";
-import { DEPLOYMENT_WORK, OPENING_WORK, PROJECT_GOAL, nextProjectWork, projectReady, projectWorkDeck } from "./project-work.js";
+import { DEPLOYMENT_WORK, OPENING_WORK, PROJECT_GOAL, projectWorkGoal, nextProjectWork, projectReady, projectWorkDeck } from "./project-work.js";
 import { beginTask, daysUntilDelivery, hasFixedTime, LATE_SUBMISSION_PENALTY, hasSurvival, hasWorkFollowup, lowHealthStress, SHIFT_STORIES, SURVIVAL, taskCost, taskCostBeforeSpeed, taskLimitSeconds, taskOverdue, taskSpeedBonus, stagedVitals, healthVisible, stressVisible, timePromises } from "./survival.js";
 import { INTERNET_ALERTS, internetItem, internetQuote } from "./intranet-feed.js";
 import { assignedLanguage, LANGUAGES } from "./office-languages.js";
@@ -79,11 +79,11 @@ const projectLimit = s => hasSurvival(s) ? SURVIVAL.deadline : hasShortProject(s
 export const currentMission = (s) => hasWorkContent(s)
   ? makeWork(hasChainedWork(s) ? s.activeWork : s.workOrder[s.progress], s.seed, s.language)
   : MISSIONS[s.progress];
-export const missionCount = (s) => hasChainedWork(s) ? PROJECT_GOAL.work : hasWorkContent(s) ? s.workOrder.length : MISSIONS.length;
+export const missionCount = (s) => hasChainedWork(s) ? projectWorkGoal(s) : hasWorkContent(s) ? s.workOrder.length : MISSIONS.length;
 export const hasOptionalWork = s => s.ruleset >= OPTIONAL_WORK_RULESET;
 
 function nextOptionalWorkKey(s) {
-  if (!hasOptionalWork(s) || s.deliverySubmitted || !s.finishedWork.includes(OPENING_WORK)) return null;
+  if (s.ruleset >= DAILY_ASSIGNMENT_RULESET || !hasOptionalWork(s) || s.deliverySubmitted || !s.finishedWork.includes(OPENING_WORK)) return null;
   return optionalWorkOrder(s.seed).find(id => !s.finishedOptionalWork.includes(id)) ?? null;
 }
 
@@ -142,7 +142,7 @@ export function newRun(seed = crypto.getRandomValues(new Uint32Array(1))[0], id 
   run.deadline = projectLimit(run);
   if (ruleset >= SCRUM_RULESET) initScrum(run);
   if (hasWorkContent(run)) {
-    run.workOrder = hasChainedWork(run) ? projectWorkDeck(seed, ruleset >= FUNDAMENTALS_RULESET, hasOfficeClock(run), hasSurvival(run)) : hasProblemBank(run) ? problemBankWorkOrder(seed) :
+    run.workOrder = hasChainedWork(run) ? projectWorkDeck(seed, ruleset >= FUNDAMENTALS_RULESET, hasOfficeClock(run), hasSurvival(run), ruleset) : hasProblemBank(run) ? problemBankWorkOrder(seed) :
       hasShortProject(run) ? shortWorkOrder() : workOrder(seed);
     run.stress = stagedVitals(run) ? 0 : 18;
     run.stats.workMinutes = 0;
@@ -201,7 +201,7 @@ function startDay(s) {
   if (hasSurvival(s)) {
     const story = SHIFT_STORIES[s.shift];
     if (story) s.event = { ...story, effect: { ...s.event.effect, ...story.effect } };
-    s.saturdayPressure = isHalfDay(s) && (s.shift === 6 || s.scope > 0 || s.progress < PROJECT_GOAL.work - 1);
+    s.saturdayPressure = isHalfDay(s) && (s.shift === 6 || s.scope > 0 || s.progress < projectWorkGoal(s) - 1);
     if (s.shift === SURVIVAL.deliveryShift) {
       s.event.effect = { meeting: 0 };
       s.remaining = 150;
@@ -238,7 +238,7 @@ function settleBurst(s) {
 }
 
 function projectDelivered(s) {
-  return s.deliverySubmitted && s.progress >= PROJECT_GOAL.work && s.scope === 0;
+  return s.deliverySubmitted && s.progress >= projectWorkGoal(s) && s.scope === 0;
 }
 
 function accountTime(s, spent, overhead = false) {
@@ -937,6 +937,10 @@ export function options(s) {
       ];
     }
     case "lunch":
+      if (s.ruleset >= DAILY_ASSIGNMENT_RULESET && isTutorial(s)) return [
+        choice("rest", "혼자 먹고 잠깐 쉰다", healthVisible(s) ? "체력 +10" : "조용히 쉬고 오후 업무로"),
+        choice("lunch-lee", "이 대리 옆에 앉는다", healthVisible(s) ? "체력 +3 · 이 대리 관계 +2" : "이 대리 관계 +2"),
+      ];
       if (!healthVisible(s)) return [
         choice("rest", "혼자 먹고 잠깐 쉰다", "조용히 쉬고 오후 업무로"),
         choice("park", "박 대리와 밥을 먹는다", "박 대리 관계 +2"),
@@ -1012,6 +1016,9 @@ function survivalWorkOptions(s) {
   const mission = currentMission(s);
   const budget = s.remaining;
   const offered = nextAssignment(s);
+  if (s.ruleset >= DAILY_ASSIGNMENT_RULESET && isTutorial(s) && s.phase === "morning" && s.workDoneToday > 0) {
+    return [choice("finish-morning", "점심 먹으러 가기", `첫 업무 완료 · 남은 오전 ${formatMinutes(budget)} 뒤 12:00 점심`)];
+  }
   const morningDone = isTutorial(s) && s.phase === "morning" && s.workDoneToday > 0 && !mission && !offered;
   const skipTime = budget ? ` · 남은 오전 ${formatMinutes(budget)} 건너뜀` : "";
   const next = isTutorial(s) && s.phase === "afternoon" ? firstDayReportChoice(s) :
@@ -1059,7 +1066,7 @@ function survivalWorkOptions(s) {
   ];
   const available = hasWorkFollowup(s) ? actions : actions.slice(0, 3);
   if (hasOptionalWork(s) && automaticLunch(s) && budget > 0 && !canStart && !canSubmit(s)) {
-    if ((s.activeWork && s.solvedToday) || available.every(action => action.disabled)) {
+    if (s.ruleset >= DAILY_ASSIGNMENT_RULESET || (s.activeWork && s.solvedToday) || available.every(action => action.disabled)) {
       const detail = s.activeWork && s.solvedToday ? "이월한 업무는 다음 근무일에 이어갑니다." :
         mission ? "진행 중인 업무는 점심 뒤 이어갑니다." : "검수 결과와 메모를 정리합니다.";
       available.push(choice("finish-morning", "오전 마무리하고 점심 먹기", `남은 ${formatMinutes(budget)} 정리 · 12:00 점심. ${detail}`));
@@ -1163,7 +1170,7 @@ export function act(s, id) {
   const choices = options(s);
   // Earlier saved runs may contain individual 15-minute work-log moves here.
   const selected = choices.find(entry => entry.id === id) ??
-    (id === "work-log" && choices.find(entry => entry.id === "finish-morning"));
+    (s.ruleset < DAILY_ASSIGNMENT_RULESET && id === "work-log" && choices.find(entry => entry.id === "finish-morning"));
   if (!selected || selected.disabled) return false;
   if (hasOptionalWork(s) && s.workResult) {
     s.workResult = null;
@@ -1293,7 +1300,11 @@ export function act(s, id) {
       }
       break;
     case "lunch":
-      if (id === "help") {
+      if (id === "lunch-lee") {
+        s.memory.metLeeAtLunch = true;
+        change(s, { hp: 3, lee: 2 });
+        s.effects = ["이 대리가 식판 옆으로 의자를 빼 줬다. “우리 팀은 막히면 사내 게시판부터 뒤져요. 나도 그렇게 배웠어요.”"];
+      } else if (id === "help") {
         const traded = s.relations.lee >= 2;
         if (hasSurvival(s)) s.memory.helpedLee++;
         change(s, { hp: 3, lee: 2, scope: traded ? -1 : 1, stress: hasSurvival(s) ? -6 : 0 });

@@ -1,3 +1,4 @@
+import { GUIDED_WORK_RULESET } from "../src/records-schema.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { internetFeed, internetQuote, INTERNET_COST } from "../src/intranet-feed.js";
@@ -106,8 +107,8 @@ test("search remains optional and insufficient time does not consume minutes or 
   assert.ok(submitSolution(noResearch));
 });
 
-test("guided work opens search on the second problem and preserves paid references", () => {
-  const run = newRun(3);
+test("legacy guided work opens search on the second problem and preserves paid references", () => {
+  const run = newRun(3, undefined, GUIDED_WORK_RULESET);
   for (const move of ["stack-none", "arrive", "promise-standard"]) assert.ok(act(run, move));
   assert.equal(useInternet(run, "open"), false);
   assert.ok(!options(run).some(o => o.id === "tutorialHelp"));
