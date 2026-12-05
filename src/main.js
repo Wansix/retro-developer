@@ -428,6 +428,7 @@ function officeSay(who, line, { source, expression } = {}) {
   const { signal } = bossTyping;
   const target = $("boss-line");
   target.replaceChildren();
+  $("boss-dialog").scrollTop = 0;
   $("office-speaker").textContent = who === "me" ? "내 생각" : CAST_NAMES[who];
   $("office-scene").dataset.speaking = "true";
   setOfficePortrait(who, "talking");
@@ -553,6 +554,7 @@ function hud() {
   $("bar-hp").style.width = `${state.hp}%`;
   const progress = Math.min(state.progress, missionCount(state));
   const learning = isTutorial(state);
+  $("screen-office").classList.toggle("first-order-day", learning && hasFirstOrders(state));
   const beforeFirstWork = learning && ["arrive", "scrum", "assign"].includes(state.phase);
   const solving = learning && isCoding(state.phase) && !!state.task;
   $("screen-office").classList.toggle("first-day-solving", solving);
@@ -888,6 +890,7 @@ function submissionNextAction(choices) {
 function takeOfficeAction(id) {
   const previousPhase = state.phase;
   const previousMeetings = state.stats.meetings;
+  const previousTask = state.task;
   taskTimer.flush();
   if (busy) return;
   if (mobileInput.matches && (id === "leave" || (id === "next" && state.phase === "overtime"))) markMobileFinish(state);
@@ -899,6 +902,9 @@ function takeOfficeAction(id) {
   if (id.startsWith("stack-")) preloadCpp();
   const morningCoffee = isTutorial(state) && state.phase === "morning";
   renderOffice(true, { reaction: id === "coffee" && !morningCoffee ? "coffee" : null });
+  if (hasFirstOrders(state) && isTutorial(state) && (state.phase !== previousPhase || state.task !== previousTask)) {
+    $("work-panel").scrollTop = 0;
+  }
   if (id === "tutorialHelp") intranet.openHome();
   if (id === "stay" || id === "saturday-meal") companion.emit("overtime");
   if (id === "leave") companion.emit("leave");
