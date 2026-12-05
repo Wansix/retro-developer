@@ -1831,7 +1831,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 #mission-examples { margin-top: .4rem; }
 #mission-example-label { font-size: .8rem; font-weight: bold; }
 #mission-example-values { list-style: none; padding: 0; margin: .2rem 0 0; display: grid; gap: .2rem; }
-#mission-example-values code { display: inline-block; max-width: 100%; }
+#mission-example-values code { display: inline-block; max-width: 100%; font-size: .9rem; }
 #work-challenge.internet-open > :not(#desk-internet) { display: none; }
 #work-challenge.internet-open #desk-internet { position: static; grid-column: 1 / -1; max-height: 55dvh; }
 #coding-panel[data-guide-step="retry"] :is(#assembly-placed, .editor-shell:not(.hidden)),
