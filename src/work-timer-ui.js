@@ -1,4 +1,4 @@
-import { demoInterrupt, burstRecoveryCost, canBurst, canSubmit, codingCost, currentMission, isCoding, pausesForNoon, recordTaskTime } from "./office.js";
+import { demoInterrupt, burstRecoveryCost, canBurst, canSubmit, codingCost, currentMission, hasFirstOrders, isCoding, pausesForNoon, recordTaskTime, remainingWorkMinutes } from "./office.js";
 import { formatMinutes, formatSeconds } from "./records-schema.js";
 import { daysUntilDelivery, hasSurvival, stagedVitals, stressVisible, stressPenalty, SURVIVAL } from "./survival.js";
 import { playDeadlineCue } from "./dialogue.js";
@@ -24,7 +24,7 @@ export function mountWorkTimer({ getState, isActive, isPaused, researching, save
     const burst = active && !!s.burst.remaining;
     const urgent = active && daysUntilDelivery(s) <= 1;
     const canLaunch = active && canBurst(s);
-    const covered = active && isCoding(s.phase) && !!task;
+    const covered = active && isCoding(s.phase) && !!task && (!hasFirstOrders(s) || !demoInterrupt(s));
     $("task-tools").classList.toggle("hidden", !covered && !canLaunch && !burst);
     for (const node of [clock, defer]) node.classList.toggle("hidden", !covered);
     defer.disabled = paused;
@@ -89,6 +89,7 @@ export function mountWorkTimer({ getState, isActive, isPaused, researching, save
         const button = $(currentMission(s).type === "code" ? "btn-submit" : "challenge-submit");
         if (!paused) {
           const cost = formatMinutes(codingCost(s));
+          if (hasFirstOrders(s) && s.shift === 3 && s.phase === "afternoon") $("hud-time").textContent = formatMinutes(remainingWorkMinutes(s));
           if (button.id === "btn-submit") $("code-submit-cost").textContent = `근무 시간 ${cost} 사용`;
           else button.textContent = `업무 제출 · ${cost}`;
           const canAfford = canSubmit(s);

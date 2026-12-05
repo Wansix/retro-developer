@@ -1,7 +1,7 @@
 import { hasSurvival, hasWorkFollowup, SURVIVAL } from "./survival.js";
 import { dailyProblem } from "./level-bank.js";
 import { storyProblem } from "./shop-bank.js";
-import { LEVEL_BANK_RULESET, SHUFFLED_JOBS_RULESET, RECEIPT_WEEK_RULESET, CODE_SHIFT_RULESET, DAILY_ASSIGNMENT_RULESET } from "./records-schema.js";
+import { FIRST_ORDERS_RULESET, LEVEL_BANK_RULESET, SHUFFLED_JOBS_RULESET, RECEIPT_WEEK_RULESET, CODE_SHIFT_RULESET, DAILY_ASSIGNMENT_RULESET } from "./records-schema.js";
 import { problemDeck, problemKeys } from "./code-problem-bank.js";
 import { FUNDAMENTAL_DAYS } from "./code-fundamentals.js";
 import { seedValue, seededShuffle } from "./seeded.js";
@@ -57,6 +57,16 @@ export const SURVIVAL_WORK_SLOTS = DAILY_WORK_SLOTS.map(slot => {
 export const projectWorkGoal = state => state.ruleset >= DAILY_ASSIGNMENT_RULESET
   ? SURVIVAL_WORK_SLOTS.length + 2 : PROJECT_GOAL.work;
 
+export function receiptOrders(seed, ruleset, route = "pickup") {
+  const pickup = route === "pickup";
+  return [
+    { day: 1, key: pickup ? dailyProblem(seed, 1, route, ruleset, 50) : dailyProblem(seed, 2, route, ruleset, 12), afterLunch: true, optional: true },
+    { day: 1, key: dailyProblem(seed, 2, route, ruleset, 25), afterLunch: true, optional: true, afternoonOnly: true },
+    { day: 2, key: dailyProblem(seed, 2, route, ruleset) },
+    { day: 3, key: dailyProblem(seed, 3, route, ruleset, pickup ? 25 : 0) },
+  ];
+}
+
 export function survivalSlotCandidates({ day, pool, index, key }) {
   if (key) return [key];
   if (pool === "fundamentals") return fundamentalsForDay(day, index);
@@ -71,7 +81,8 @@ export function projectWorkDeck(seed, fundamentals = false, fullFirstDay = false
   if (survival) {
     const selections = { beginner, knowledge: [first, second], legacy: [third, fourth], operations: [fifth, sixth, seventh], intermediate, advanced };
     const slots = ruleset >= CODE_SHIFT_RULESET ? SURVIVAL_WORK_SLOTS : ruleset >= DAILY_ASSIGNMENT_RULESET ? DAILY_WORK_SLOTS : LEGACY_WORK_SLOTS;
-    return slots.map(({ day, pool, index, afterLunch, key: fixedKey }) => {
+    const orders = ruleset >= FIRST_ORDERS_RULESET ? receiptOrders(seed, ruleset) : [];
+    return [...orders, ...slots.filter(({ day }) => !orders.length || day > 3).map(({ day, pool, index, afterLunch, key: fixedKey }) => {
       if (ruleset >= LEVEL_BANK_RULESET) return { day, key: dailyProblem(seed, day, undefined, ruleset) };
       if (ruleset >= SHUFFLED_JOBS_RULESET && (day === 2 || day === 3)) return { day, key: storyProblem(seed, day === 2 ? "demo" : "rush") };
       if (ruleset >= RECEIPT_WEEK_RULESET && day === 2) return { day, key: "code:demo-discount" };
@@ -80,7 +91,7 @@ export function projectWorkDeck(seed, fundamentals = false, fullFirstDay = false
       const choices = pool === "fundamentals" ? fundamentalsForDay(day, index) : selections[pool];
       const key = pool === "fundamentals" ? choices[seedValue(seed, 874 + (day - 1) * 3 + index) % choices.length] : choices[index];
       return { day, key, ...(afterLunch ? { afterLunch: true } : {}) };
-    });
+    })];
   }
   const early = fundamentals
     ? FUNDAMENTAL_DAYS.map((slots, day) => [day + 1, slots.map((pool, slot) =>
@@ -112,6 +123,15 @@ export function nextProjectWork(state) {
     return DEPLOYMENT_WORK;
   }
   const openingDone = hasWorkFollowup(state) && state.shift === 1 && state.phase === "morning" && state.finishedWork.includes(OPENING_WORK);
+  if (state.ruleset >= FIRST_ORDERS_RULESET) {
+    return state.workOrder.find(({ day, key, optional, afterLunch, afternoonOnly }) => {
+      if (day > state.shift || (optional ? state.finishedOptionalWork : state.finishedWork).includes(key)) return false;
+      if (!afterLunch) return true;
+      if (!state.finishedWork.includes(OPENING_WORK)) return false;
+      if (afternoonOnly) return state.shift === 1 && state.phase === "afternoon";
+      return state.shift === 1 ? state.phase === "afternoon" : state.shift === 2;
+    })?.key ?? null;
+  }
   return state.workOrder.find(({ day, key, afterLunch }) => day <= state.shift && !state.finishedWork.includes(key) &&
     (!afterLunch || openingDone || day < state.shift || ["afternoon", "report", "leave", "overtime"].includes(state.phase)))?.key ?? null;
 }

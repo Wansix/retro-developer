@@ -61,6 +61,7 @@ export function materializeProblem(id, seed, language = "python") {
     brief, difficulty, difficultyLabel: label, tags, minutes, estimate: formatMinutes(minutes), reward,
     ...(template.fundamentals ? { fundamentals: true } : {}),
     requirement: contract, grammar: template.grammar ?? "지정된 함수가 값을 반환해야 해요. print()는 결과를 확인할 때 쓰세요.",
+    ...(template.instruction ? { instruction: template.instruction, inputConstraints: template.inputConstraints } : {}),
     starter: body(template.starter ?? ["# 아래 pass를 지우고 핵심 기능을 구현하세요.", "pass"]) + "\nprint(" + call(example.args) + ")\n",
     hint, example: "print(" + call(example.args) + ")", exampleOut: pythonLiteral(example.expected),
     expectedOut: pythonLiteral(example.expected),
