@@ -9,8 +9,8 @@ import { CAST_NAMES, editedScene, officeScene } from "./office-scenes.js";
 import {
   CLEANUP_MINUTES, CODE_DELEGATION, CODE_REVIEW_MINUTES, DEBUG_PASS_MOVE, PHASES, RELATION_NAMES, act, canDelegateCode, canPlayMines, canReviewCode,
   completedLessons, canSubmit, codingCost, currentMission, delegateCodeWork, failCodeSubmission, failPracticeRun, firstDayReportSummary, hasDirectAssignments,
-  hasAfternoonWork, hasChainedWork, hasLanguageAssignment, hasOfficeClock, hasOptionalWork, hasProblemBank, hasSaturdayShift, hasShortProject, hasWorkContent, isCoding, isFriday, isHalfDay, isTutorial, missionCount,
-  markMobileFinish, missionNotice, needsAssignment, newRun, nextAssignment, officeTime, options, passWorkForDebug, projectDay, recordFor, recordPaste, requestCodeReview,
+  hasAfternoonWork, hasChainedWork, hasFirstOrders, hasLanguageAssignment, hasOfficeClock, hasOptionalWork, hasProblemBank, hasSaturdayShift, hasShortProject, hasWorkContent, isCoding, isFriday, isHalfDay, isTutorial, missionCount,
+  markMobileFinish, missionNotice, needsAssignment, newRun, nextAssignment, officeTime, options, passWorkForDebug, projectDay, recordFor, recordPaste, remainingWorkMinutes, requestCodeReview,
   rushJob, demoInterrupt, submitSolution, submitSpecialWork, deferWork, enableRelaxed, taskIsOpen, useBurst, useInternet,
 } from "./office.js";
 import { makeWork, WORK_TYPES, workResultRows } from "./work-missions.js";
@@ -335,7 +335,7 @@ const intranet = mountIntranet({
       endRun();
       return false;
     }
-    if (state.phase !== phase) {
+    if (state.phase !== phase || (hasFirstOrders(state) && demoInterrupt(state))) {
       queueMicrotask(() => renderOffice(true));
       return result;
     }
@@ -428,7 +428,8 @@ function officeSay(who, line, { source, expression } = {}) {
   const { signal } = bossTyping;
   const target = $("boss-line");
   target.replaceChildren();
-  $("office-speaker").textContent = CAST_NAMES[who];
+  $("boss-dialog").scrollTop = 0;
+  $("office-speaker").textContent = who === "me" ? "내 생각" : CAST_NAMES[who];
   $("office-scene").dataset.speaking = "true";
   setOfficePortrait(who, "talking");
   return dialogueLine(target, line, { voice: who, letterMs: 34, maxMs: 1150, signal }).then(() => {
@@ -553,6 +554,7 @@ function hud() {
   $("bar-hp").style.width = `${state.hp}%`;
   const progress = Math.min(state.progress, missionCount(state));
   const learning = isTutorial(state);
+  $("screen-office").classList.toggle("first-order-day", learning && hasFirstOrders(state));
   const beforeFirstWork = learning && ["arrive", "scrum", "assign"].includes(state.phase);
   const solving = learning && isCoding(state.phase) && !!state.task;
   $("screen-office").classList.toggle("first-day-solving", solving);
@@ -570,7 +572,7 @@ function hud() {
   $("hud-score").textContent = hasChainedWork(state) && !hasSurvival(state) ? `${state.score}/${PROJECT_GOAL.score}` : state.score;
   $("hud-scope").textContent = `${state.scope}건`;
   $("hud-time-item").classList.toggle("hidden", !isCoding(state.phase));
-  $("hud-time").textContent = formatMinutes(state.remaining);
+  $("hud-time").textContent = formatMinutes(remainingWorkMinutes(state));
   $("hud-stress-item").classList.toggle("hidden", !hasWorkContent(state) || beforeFirstWork || !stressVisible(state) || (solving && !stagedVitals(state)));
   $("hud-stress").textContent = state.stress ?? "";
   $("mines-launch").classList.toggle("hidden", !hasWorkContent(state) || !isCoding(state.phase) || (learning && !progress));
@@ -627,18 +629,36 @@ function phaseStory() {
   const mission = currentMission(state);
   const puzzle = !state.solvedToday && mission?.type && mission.type !== "code";
   $("shift-title").textContent = puzzle && isCoding(phase) ? title.replace("코딩", "업무") : events;
+  if (hasFirstOrders(state)) {
+    const demo = state.memory.receiptRoute === "demo";
+    const contact = demo ? "김 과장이" : "이 대리가";
+    if (state.shift === 2 && phase === "arrive") return !mission && state.finishedOptionalWork.includes(state.workOrder[0].key)
+      ? `${contact} 어제 검수를 바탕으로 후속 주문을 준비했다.` : `${contact} 어제 남은 주문을 오늘 업무표 맨 앞에 올렸다.`;
+    if (state.shift === 3 && phase === "arrive") return demo
+      ? "17:45에 김 과장과 영업팀 시연이 있다. 마감 직전에는 고객의 결제 문의도 처리해야 한다."
+      : "이 대리가 수령대 마감 정산을 맡겼다. 17:30에 마지막 전표가 도착하고 18:00에 수령대를 닫는다.";
+    if (isTutorial(state) && phase === "morning" && state.workDoneToday > 0)
+      return state.memory.demoOffer === "pending"
+        ? `남은 오전 ${formatMinutes(state.remaining)} · 김 과장이 오후에 더 어려운 시연 주문을 맡아 보겠냐고 묻는다.`
+        : `남은 오전 ${formatMinutes(state.remaining)} · 오후에는 ${demo ? "김 과장의 시연" : "이 대리의 수령대"} 주문을 연다.`;
+    if (isTutorial(state) && phase === "afternoon" && !mission)
+      return nextAssignment(state)
+        ? `${contact} 팩스로 주문을 보냈다. 업무표에서 열면 코드를 바로 작성할 수 있다.`
+        : "오늘 접수한 코딩 주문을 마쳤다. 잠깐 쉬거나 오후 업무를 마감한다.";
+    if (isTutorial(state) && phase === "leave") return "업무표에 오늘 결과를 남겼다.";
+  }
   if (state.ruleset >= RECEIPT_WEEK_RULESET) {
     if (phase === "arrive" && state.shift === 1 && state.language) return "오전에는 출입증을 받고 결제 프로그램을 설치한다. 자리 안내가 끝나면 첫 주문을 받는다.";
     if (phase === "arrive" && state.shift === 2 && state.memory.receiptRoute) return state.memory.receiptRoute === "pickup" ? "어제 배송비를 돌려받은 손님의 영수증이 이 대리 책상에 놓여 있다." : "어제 영업팀에서 부탁한 시연이 업무표에 적혀 있다.";
     if (phase === "arrive" && state.shift === 3) return "손님의 결제 금액을 확인해 달라는 문의가 왔다. 오후 5시 45분에는 영업팀 시연도 있다.";
-    if (state.shift === 1 && phase === "morning" && state.workDoneToday && state.remaining > 3) return state.memory.sawWindow ? "손님이 직접 상자를 들고 간다. 점심시간이 다가온다." : "내 생각 · 다 했는데… 책상에 가만히 있어도 되나?";
-    if (state.shift === 1 && phase === "afternoon" && (!state.activeWork || state.solvedToday))
+    if (!hasFirstOrders(state) && state.shift === 1 && phase === "morning" && state.workDoneToday && state.remaining > 3) return state.memory.sawWindow ? "손님이 직접 상자를 들고 간다. 점심시간이 다가온다." : "첫 주문을 마쳤다. 점심까지 시간이 남았다.";
+    if (!hasFirstOrders(state) && state.shift === 1 && phase === "afternoon" && (!state.activeWork || state.solvedToday))
       return state.memory.receiptRoute ? state.memory.receiptRoute === "pickup" ? "손님이 500원을 돌려받았다. 내일 이 대리와 수령대 업무를 살펴본다." : "영업팀이 내일 매장 기능을 하나 더 보여 달라고 했다." : "김 과장은 영수증을 보여 주러 가자고 한다. 그때 이 대리가 손님 영수증의 배송비 500원을 가리킨다.";
-    if (state.shift === 1 && phase === "leave" && state.memory.receiptRoute) return state.memory.receiptRoute === "pickup" ? "내 생각 · 내 화면에선 500원이 숫자였는데, 손님은 그걸 진짜 냈구나." : "내 생각 · 내가 만든 영수증을 사람들 앞에 띄우니까 좀 그럴듯하던데.";
+    if (state.shift === 1 && phase === "leave" && state.memory.receiptRoute) return "오늘 결과를 보고했다. 정시 퇴근하거나 남아서 일할 수 있다.";
     if (state.shift === 3 && state.activeWork === rushJob(state)) {
       if (phase === "morning") return (state.memory.receiptRoute === "pickup" ? "이 대리가 손님 문의를 건넨다. " : "김 과장이 시연대에서 영수증을 가져왔다. ") + "매장에서 보낸 영수증을 모으자. 점심 뒤에는 매장의 최종 주문을 확인한다.";
       if (phase === "afternoon" && state.memory.demoScheduled && !state.memory.demoPlan) return "17:30 · 손님 문의가 도착했다. 17:45 시연까지 15분, 퇴근까지 30분. 무엇을 먼저 할까?";
-      if (demoInterrupt(state)) return "17:45 · 내 생각 — 한 줄만 더 보면 될 것 같은데. 과장님 벌써 일어나셨네. 초안은 저장됐다.";
+      if (demoInterrupt(state)) return "17:45 · 영업팀이 도착했다. 작성 중인 초안은 저장됐다.";
     }
   }
   switch (phase) {
@@ -870,6 +890,7 @@ function submissionNextAction(choices) {
 function takeOfficeAction(id) {
   const previousPhase = state.phase;
   const previousMeetings = state.stats.meetings;
+  const previousTask = state.task;
   taskTimer.flush();
   if (busy) return;
   if (mobileInput.matches && (id === "leave" || (id === "next" && state.phase === "overtime"))) markMobileFinish(state);
@@ -881,6 +902,9 @@ function takeOfficeAction(id) {
   if (id.startsWith("stack-")) preloadCpp();
   const morningCoffee = isTutorial(state) && state.phase === "morning";
   renderOffice(true, { reaction: id === "coffee" && !morningCoffee ? "coffee" : null });
+  if (hasFirstOrders(state) && isTutorial(state) && (state.phase !== previousPhase || state.task !== previousTask)) {
+    $("work-panel").scrollTop = 0;
+  }
   if (id === "tutorialHelp") intranet.openHome();
   if (id === "stay" || id === "saturday-meal") companion.emit("overtime");
   if (id === "leave") companion.emit("leave");
@@ -901,9 +925,9 @@ function renderChoices() {
   const actions = choice => offer && ["nextWork", "next", "midday-report", "coffee"].includes(choice.id);
   const result = state.workResult;
   const showResult = !!result && (isCoding(state.phase) || state.phase === "lunch");
-  const firstResult = showResult && !!offer && isTutorial(state) && state.workDoneToday === 1 && state.phase === "morning";
+  const firstResult = showResult && (!!offer || hasFirstOrders(state)) && isTutorial(state) && state.workDoneToday === 1 && state.phase === "morning";
   function actionButton({ id, label, detail, disabled, promiseTime }) {
-    if (id === "nextWork" && firstResult) detail = offer.title;
+    if (id === "nextWork" && firstResult && offer) detail = offer.title;
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "act-btn";
@@ -969,7 +993,8 @@ function renderChoices() {
   if (showResult) {
     const speedScore = result.speedBonus < 0 ? `−${-result.speedBonus}` : `+${result.speedBonus}`;
     if (state.ruleset >= PROPORTIONAL_TIME_RULESET && result.elapsed != null) {
-      $("work-result-summary").textContent = `풀이 ${formatSeconds(result.elapsed)} · 이번 제출 ${formatMinutes(result.spent)} · 속도 평판 ${speedScore}`;
+      $("work-result-summary").textContent = `풀이 ${formatSeconds(result.elapsed)} · 근무 ${formatMinutes(result.spent)} 사용 · 속도 평판 ${speedScore}` +
+        (hasFirstOrders(state) && firstResult ? ` · 오전 ${formatMinutes(result.remaining)} 남음` : "");
     } else {
       $("work-result-summary").textContent = firstResult ? `속도 평판 ${speedScore} · 오전 ${formatMinutes(state.remaining)}` : `속도 평판 ${speedScore} · ${formatMinutes(result.spent)} 차감 · ${formatMinutes(result.remaining ?? state.remaining)} 남음`;
     }
@@ -1024,8 +1049,18 @@ function renderCoding() {
     shownMission = mission.id;
     $("mission-title").textContent = mission.level ? mission.notice : mission.title;
     $("mission-req").textContent = assembling && mission.id === MISSIONS[0].id ?
-      "Hello, World!가 출력되도록 코드 조각을 골라 배치하세요." : mission.requirement;
-    $("mission-expected").textContent = mission.expectedOut;
+      "Hello, World!가 출력되도록 코드 조각을 골라 배치하세요." : mission.instruction ?? mission.requirement;
+    $("mission-constraints").textContent = mission.inputConstraints ?? "";
+    $("mission-constraints").classList.toggle("hidden", !mission.inputConstraints);
+    $("mission-example-label").textContent = mission.publicExamples?.length ? "입력 → 출력" : "기대 출력";
+    $("mission-examples").classList.toggle("hidden", !mission.publicExamples?.length && !mission.expectedOut);
+    $("mission-example-values").replaceChildren(...(mission.publicExamples ?? [mission.expectedOut]).map(example => {
+      const row = document.createElement("li");
+      const code = document.createElement("code");
+      code.textContent = example;
+      row.append(code);
+      return row;
+    }));
     const language = state.language ?? "python";
     $("editor-file").textContent = LANGUAGES[language].file;
     $("mission-delegation-options").open = false;
@@ -1107,7 +1142,8 @@ function renderGuidedSteps(mission, assembling) {
     }
   } else if (guidedWork()) tip = toolTip(completedLessons(state));
   $("coding-panel").dataset.guideStep = step;
-  if ($("code-step-tip").textContent !== tip) $("code-step-tip").textContent = tip;
+  const body = tip.replace(/^컴돌이 · /, "");
+  if ($("code-tip-body").textContent !== body) $("code-tip-body").textContent = body;
   $("code-step-tip").classList.toggle("hidden", !tip);
 }
 
@@ -1121,8 +1157,9 @@ function renderWorkChallenge() {
   $("challenge-help-open").classList.toggle("hidden", guidedWork() && count < 2);
   $("challenge-help-open").textContent = !guidedWork() ? "힌트" : companionState.seen.includes("help:" + mission.id) ? "이 대리 자료 다시 보기" : "이 대리 도움";
   const tip = guidedWork() ? toolTip(count) : "";
-  if ($("challenge-tool-tip").textContent !== tip) $("challenge-tool-tip").textContent = tip;
-  $("challenge-tool-tip").classList.toggle("hidden", !$("challenge-tool-tip").textContent);
+  const body = tip.replace(/^컴돌이 · /, "");
+  if ($("challenge-tip-body").textContent !== body) $("challenge-tip-body").textContent = body;
+  $("challenge-tool-tip").classList.toggle("hidden", !body);
   if (shownChallenge !== mission.id) {
     shownChallenge = mission.id;
     $("challenge-type").textContent = WORK_TYPES[mission.type];
@@ -1234,6 +1271,23 @@ function renderOffice(focus = false, { reaction } = {}) {
   }
   showVitalsLesson();
   const lastMove = state.moves.at(-1);
+  if (state.ruleset >= RECEIPT_WEEK_RULESET && isTutorial(state) && state.phase === "leave" && state.memory.receiptRoute) {
+    officeSay("me", state.memory.receiptRoute === "pickup"
+      ? "화면의 숫자가 달라지면 손님이 내는 돈도 달라지는구나."
+      : "영업팀 앞에서 내가 만든 계산을 설명해야 한다니. 내일은 경계값부터 확인해 둬야겠다.");
+    return;
+  }
+  if (hasFirstOrders(state) && state.memory.demoOffer === "pending") {
+    bossSay("벌써 끝냈네. 오후엔 시연 주문도 해 볼래?");
+    return;
+  }
+  if (hasFirstOrders(state) && ["accept-demo", "decline-demo"].includes(lastMove)) {
+    const demo = lastMove === "accept-demo";
+    officeSay(demo ? "boss" : "lee", demo
+      ? "점심 먹고 시연대 주문을 열어 봐. 오전엔 남은 시간 써도 돼."
+      : "그럼 점심 먹고 수령대 주문을 열어 봐요. 오전은 여유 있게 마무리해요.");
+    return;
+  }
   if (hasFixedTime(state) && state.workResult && isCoding(state.phase) && (lastMove === "solve" || lastMove?.[0] === "work")) {
     const count = completedLessons(state);
     const bonus = state.workResult.speedBonus;
@@ -1257,14 +1311,21 @@ function renderOffice(focus = false, { reaction } = {}) {
     else bossSay(state.familiarLanguage === "none"
       ? officeCopy("languageNone", { language: LANGUAGES[state.language].name })
       : officeCopy("languageOther", { language: LANGUAGES[state.language].name }));
-  } else if (state.ruleset >= RECEIPT_WEEK_RULESET && state.shift === 2 && state.phase === "morning" && !state.task && !state.solvedToday && state.activeWork === state.workOrder.find(entry => entry.day === 2)?.key) {
+  } else if (hasFirstOrders(state) && state.shift === 2 && state.phase === "morning" && !state.task && !state.solvedToday && currentMission(state)) {
+    const pickup = state.memory.receiptRoute === "pickup";
+    const backlog = currentMission(state).optional;
+    officeSay(pickup ? "lee" : "boss", backlog
+      ? "어제 업무표에 남겨 둔 주문부터 열어 봐. 마치면 오늘 새 주문도 확인해 줘."
+      : pickup ? "어제 주문 검수했지? 오늘 들어온 수령대 전표도 확인해 줘." : "어제 검수한 기능으로 시연을 이어 가자. 오늘 쓸 새 주문이 업무표에 있어.");
+  } else if (!hasFirstOrders(state) && state.ruleset >= RECEIPT_WEEK_RULESET && state.shift === 2 && state.phase === "morning" && !state.task && !state.solvedToday && state.activeWork === state.workOrder.find(entry => entry.day === 2)?.key) {
     if (state.memory.receiptRoute === "pickup") officeSay("lee", "어제 수령대에서 봤던 일 기억나? 오늘 들어온 주문 두 건도 한번 봐 줘.");
     else bossSay("어제 영수증 반응 좋더라. 오늘 시연할 기능도 업무표에 적어 뒀어.");
-  } else if (state.ruleset >= RECEIPT_WEEK_RULESET && isTutorial(state) && state.phase === "afternoon" && (!state.activeWork || state.solvedToday)) {
+  } else if (!hasFirstOrders(state) && state.ruleset >= RECEIPT_WEEK_RULESET && isTutorial(state) && state.phase === "afternoon" && (!state.activeWork || state.solvedToday)) {
     if (state.memory.receiptRoute === "pickup") officeSay("lee", "영수증이랑 500원, 여기요. 내일 수령대 주문도 같이 한 번 봐 줘.");
     else bossSay(state.memory.receiptRoute ? "영업팀에서 다른 기능도 보고 싶대. 내일 한번 해 보자." : "영업팀이 기다리는데, 영수증 보여 주러 같이 갈래?");
   } else if (demoInterrupt(state)) {
-    bossSay("영업팀 왔다. 같이 갈래, 아니면 이 대리한테 자료를 줄까?");
+    stopOfficeScene();
+    officeSay("me", "한 줄만 더 보면 될 것 같은데. 과장님이 벌써 일어나셨네.");
   } else if (lesson) {
     bossSay(lesson);
   } else if (state.phase === "sunday") {
@@ -1477,7 +1538,7 @@ async function handleCode(submit) {
   $("office-title").disabled = false;
   $("office-guide-open").disabled = false;
   if (state.ending) return endRun();
-  if (state.phase !== phase) return renderOffice(true);
+  if (state.phase !== phase || (hasFirstOrders(state) && demoInterrupt(state))) return renderOffice(true);
   if (result.unavailable) output(`${label} 실행기를 불러오지 못했습니다. 연결을 확인한 뒤 다시 실행하세요.`, "error");
   else if (result.timeout) output("실행 제한 시간에 도달했어요. 반복문의 종료 조건을 확인하세요.", "error");
   else if (!result.ok) output(result.error || "실행 오류가 발생했습니다.", "error");

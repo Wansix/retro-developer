@@ -55,6 +55,19 @@ const filters = [
   ["일반 라인", "a가 3의 배수가 아닌 전표", "a % 3 != 0", (a, b, c) => a % 3 !== 0],
 ];
 
+const quantities = [
+  "a와 b의 합을", "a와 b의 곱을", "a와 b의 절대 차이를", "a를 b로 나눈 나머지를",
+  "a개를 b개씩 꽉 채운 상자 수를", "a개를 모두 담는 데 필요한 b개들이 상자 수를",
+  "a와 b 중 작은 수를", "a와 b 중 큰 수를", "냉장품 a개에 두 장씩, 상온품 b개에 한 장씩 쓴 포장재 수를",
+  "구매 수량 a에 b개당 사은품 한 개를 더한 수량을",
+];
+const settlementResults = [
+  "계산값을 그대로", "추가 주문 c개를 더한 수량을", "지점 c곳에 보낼 총수량을",
+  "차량당 c개씩 싣고 남은 수량을", "c개씩 꽉 채운 차량 수를", "전량을 싣는 데 필요한 적재량 c의 차량 수를",
+  "출고 한도 c 이하로 제한한 수량을", "최소 c개를 보장한 수량을", "장부 c와의 절대 차이를",
+  "목표 c까지 부족한 수량을(충분하면 0)",
+];
+
 // The independent result functions below also serve as the oracle for hidden cases.
 const total = (arr) => arr.reduce((a, b) => a + b, 0);
 const queries = {
@@ -237,12 +250,22 @@ export function levelTemplate(key) {
           ". " +
           queries[level][1];
   const args = level <= 2 ? "a, b, c" : "rows, c";
+  const value = quantities[Math.floor(index / 10)];
+  const instruction = level === 1
+    ? `${value} 구한 뒤 ${settlementResults[index % 10]} 반환하세요.`
+    : level === 2
+    ? `${policy[1]}는 ${value}, 그 외에는 -1을 반환하세요.`
+    : level === 3
+    ? `rows의 [a, b] 가운데 ${policy[1]}만 골라 각 전표에서 ${value} 구하고 합계를 반환하세요.`
+    : null;
   return {
     id: key.slice(5),
     level,
     title,
     brief: contract,
     contract: contract + " a는 0 이상, b와 c는 1 이상입니다.",
+    instruction,
+    inputConstraints: "a ≥ 0, b ≥ 1, c ≥ 1",
     signature: "process_order(" + args + ")",
     difficulty: level < 4 ? "beginner" : level < 8 ? "intermediate" : "advanced",
     minutes: level === 1 ? 30 : level <= 3 ? 35 : 40 + level * 3,
@@ -324,7 +347,7 @@ export function levelTemplate(key) {
 
 export const dayLevels = [1, 2, 3, 3, 4, 5, 5, 6, 7, 8, 9, 10];
 const orders = new Map();
-export function dailyProblem(seed, day, route = "demo", ruleset = DISTINCT_BANK_RULESET) {
+export function dailyProblem(seed, day, route = "demo", ruleset = DISTINCT_BANK_RULESET, orderOffset = 0) {
   const level = dayLevels[day - 1],
     series = Math.floor(seed / 100),
     turn = seed % 100;
@@ -343,10 +366,10 @@ export function dailyProblem(seed, day, route = "demo", ruleset = DISTINCT_BANK_
   }
   if (day === 2) {
     const half = orders.get(key).filter((index) => (route === "pickup" ? index >= 50 : index < 50));
-    return levelKey(level, half[turn % 50], ruleset);
+    return levelKey(level, half[(turn + orderOffset) % 50], ruleset);
   }
   const offset = dayLevels.indexOf(level) === day - 1 ? 0 : 50;
-  return levelKey(level, orders.get(key)[(turn + offset) % 100], ruleset);
+  return levelKey(level, orders.get(key)[(turn + offset + orderOffset) % 100], ruleset);
 }
 export function nextBankSeed(previous, random) {
   if (Number.isInteger(previous) && previous >= 0 && previous < 4294967200)

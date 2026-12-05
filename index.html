@@ -263,7 +263,10 @@
             <h2 id="challenge-title" tabindex="-1"></h2>
             <p id="challenge-brief"></p>
           </header>
-          <p id="challenge-tool-tip" class="hidden"></p>
+          <div id="challenge-tool-tip" class="compdori-inline hidden">
+            <p class="speaker">컴돌이</p>
+            <p id="challenge-tip-body"></p>
+          </div>
           <div id="challenge-board"></div>
           <footer class="challenge-footer">
             <div class="actions">
@@ -283,9 +286,16 @@
           <div id="mission-panel">
             <h2 id="mission-title" tabindex="-1"></h2>
             <p id="mission-req" class="req"></p>
-            <p class="expect">기대 결과 <code id="mission-expected"></code></p>
+            <p id="mission-constraints" class="mission-constraints hidden"></p>
+            <div id="mission-examples" class="expect">
+              <p id="mission-example-label">입력 → 출력</p>
+              <ul id="mission-example-values"></ul>
+            </div>
           </div>
-          <p id="code-step-tip" class="hidden" role="status"></p>
+          <div id="code-step-tip" class="compdori-inline hidden" role="status">
+            <p class="speaker">컴돌이</p>
+            <p id="code-tip-body"></p>
+          </div>
           <div class="coding-terminal">
             <div class="editor-head">
               <label id="editor-file" for="editor"></label>
