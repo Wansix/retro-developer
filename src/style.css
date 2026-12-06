@@ -1863,6 +1863,14 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
     max-height: none;
     overflow: visible;
   }
+  .coding-terminal > .actions { flex-direction: column; }
+  #coding-panel .coding-terminal > .actions .btn {
+    min-width: 0;
+    min-height: 44px;
+    white-space: normal;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
 }
 
 #work-challenge.internet-open > :not(#desk-internet) { display: none; }
