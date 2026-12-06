@@ -1244,6 +1244,7 @@ function renderOffice(focus = false, { reaction } = {}) {
     ? $("work-challenge").classList.contains("hidden") ? null : "challenge-title"
     : "mission-title";
   $("screen-office").classList.toggle("office-active-work", !!activePane);
+  $("screen-office").classList.toggle("demo-interrupted", demoInterrupt(state));
   minesWindow.sync();
   const topic = currentLesson();
   // A transferred save retains lesson history but drops the last spoken line.
