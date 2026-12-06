@@ -902,6 +902,7 @@ function takeOfficeAction(id) {
   if (id.startsWith("stack-")) preloadCpp();
   const morningCoffee = isTutorial(state) && state.phase === "morning";
   renderOffice(true, { reaction: id === "coffee" && !morningCoffee ? "coffee" : null });
+  if (state.phase !== previousPhase || id === "send-lee") $("office-main").scrollTop = 0;
   if (hasFirstOrders(state) && isTutorial(state) && (state.phase !== previousPhase || state.task !== previousTask)) {
     $("work-panel").scrollTop = 0;
   }
@@ -1244,7 +1245,6 @@ function renderOffice(focus = false, { reaction } = {}) {
     ? $("work-challenge").classList.contains("hidden") ? null : "challenge-title"
     : "mission-title";
   $("screen-office").classList.toggle("office-active-work", !!activePane);
-  $("screen-office").classList.toggle("demo-interrupted", demoInterrupt(state));
   minesWindow.sync();
   const topic = currentLesson();
   // A transferred save retains lesson history but drops the last spoken line.

@@ -1845,22 +1845,31 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
   .first-order-day #choices { max-height: none; overflow: visible; }
 }
 
-/* Leave room for the scene when the browser's default text is large for the viewport. */
-@media (max-width: 480px) and (max-height: 26em) {
-  .demo-interrupted #hud { max-height: 22dvh; overflow-y: auto; }
-  .demo-interrupted .hud-label { white-space: nowrap; }
-  .demo-interrupted #office-main {
-    overflow-y: auto;
+/* Keep the office scrollable when large default text fills a short viewport. */
+@media (max-width: 480px) and (width < 20em) and (max-height: 26em) {
+  #hud { max-height: 22dvh; overflow-y: auto; }
+  .hud-label { white-space: nowrap; }
+  #office-main { overflow-y: auto; }
+  #office-main:not(:has(.internet-open, #office-lesson:not(.hidden))) {
     grid-template-rows: repeat(3, max-content);
     grid-template-areas: "stage" "work" "companion";
   }
-  .demo-interrupted #office-stage,
-  .demo-interrupted #choices { grid-template-columns: minmax(0, 1fr); }
-  .demo-interrupted #office-scene { min-height: 4.15rem; }
-  .demo-interrupted :is(#boss-face, #coworker-face) { --boss-frame-width: 4.4rem; }
-  .demo-interrupted :is(#boss-dialog, #work-panel, .office-briefing, #choices) {
+  #office-stage,
+  #choices { grid-template-columns: minmax(0, 1fr); }
+  #office-main #office-scene { min-height: 4.15rem; }
+  #office-main :is(#boss-face, #coworker-face) { --boss-frame-width: 4.4rem; }
+  #office-main :is(#boss-dialog, .office-briefing, #choices),
+  #office-main:not(:has(.internet-open)) #work-panel {
     max-height: none;
     overflow: visible;
+  }
+  .coding-terminal > .actions { flex-direction: column; }
+  #coding-panel .coding-terminal > .actions .btn {
+    min-width: 0;
+    min-height: 44px;
+    white-space: normal;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
   }
 }
 
