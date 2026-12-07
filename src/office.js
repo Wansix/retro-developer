@@ -1081,7 +1081,7 @@ function survivalWorkOptions(s) {
       if (!s.memory.demoPlan) return [
         choice("fix-and-demo", "시연 전에 주문을 고쳐 본다", "17:45 시연까지 15분 · 두 가지를 약속해 스트레스 +8"),
         choice("attend-demo", "시연에 가고 주문은 내일 고친다", "초안 보관 · 오늘 정시 퇴근 가능"),
-        choice("move-demo", "시연 일정을 조정한다", "회의 15분 · 남은 15분은 주문에 집중")];
+        choice("move-demo", "시연 일정을 조정한다", "오늘 조율 15분 · 주문 수정 15분 · 다음 출근에 시연 15분")];
       if (demoInterrupt(s)) return [
         choice("attend-demo", "초안을 저장하고 시연에 간다", "주문은 다음 근무에 이어서"),
         choice("send-lee", "이 대리에게 시연을 부탁한다", "이 대리 관계 −1 · 남은 시간에 수정 계속")];
@@ -1090,7 +1090,7 @@ function survivalWorkOptions(s) {
     }
     if (s.memory.demoScheduled && s.phase === "afternoon" && s.shift === 3 && s.memory.demoPlan &&
         (s.memory.demoPlan !== "both" || !s.finishedWork.includes(rushJob(s))) && (!s.activeWork || s.solvedToday || (s.task && !canSubmit(s)))) {
-      return [choice("close-orders", "퇴근 시간까지 정리한다", s.activeWork ? "18:00 · 남은 코드로 야근하거나 내일 이어서" : "18:00 · 처리한 주문을 기록하고 정시 퇴근")];
+      return [choice("close-orders", "퇴근 시간까지 정리한다", s.activeWork ? "18:00 · 남은 코드로 야근하거나 내일 이어서" : "18:00 · 주문을 기록하고 정시 퇴근 또는 야근 선택")];
     }
     if (s.shift === 3 && s.phase === "afternoon" && s.finishedWork.includes(rushJob(s)) && s.memory.demoPlan === "both")
       return [choice("show-fix", "수정한 영수증으로 시연한다", "영업팀에 결과를 보여주고 퇴근 준비")];

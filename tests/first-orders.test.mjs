@@ -121,6 +121,23 @@ test("day two assigns the carried order or a new follow-up, and day three interr
   startDayThree(demo);
   startDayThree(pickup);
   assert.notEqual(demo.activeWork, pickup.activeWork);
+  const rescheduled = replayProgress(demo);
+  const meetingsBefore = rescheduled.stats.meetings;
+  assert.match(options(rescheduled).find(({ id }) => id === "move-demo").detail,
+    /오늘 조율 15분 · 주문 수정 15분 · 다음 출근에 시연 15분/);
+  choose(rescheduled, "move-demo", "promise-standard");
+  assert.equal(rescheduled.remaining, 15);
+  assert.equal(rescheduled.stats.meetings - meetingsBefore, 15);
+  solve(rescheduled, 8);
+  assert.match(options(rescheduled).find(({ id }) => id === "close-orders").detail,
+    /정시 퇴근 또는 야근 선택/);
+  choose(rescheduled, "close-orders");
+  assert.equal(officeTime(rescheduled), "18:00");
+  assert.deepEqual(options(rescheduled).map(({ id }) => id), ["leave", "stay"]);
+  choose(rescheduled, "leave", "arrive");
+  assert.equal(rescheduled.stats.meetings - meetingsBefore, 30);
+  assert.equal(officeTime(rescheduled), "09:45");
+
   choose(demo, "fix-and-demo", "promise-standard");
   choose(pickup, "promise-standard");
   assert.ok(recordTaskTime(demo, 30));
