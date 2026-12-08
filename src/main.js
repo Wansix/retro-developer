@@ -1090,7 +1090,9 @@ function renderCoding() {
   if (firstTask) $("submit-time-description").textContent = state.ruleset >= PROPORTIONAL_TIME_RULESET
     ? "풀이 타이머 2초마다 근무 1분을 씁니다. 홀수 초는 1분 단위로 올려요. 제한 시간을 넘겨도 같은 비율이고, 초과 평판은 따로 적용돼요."
     : "제한 시간의 절반이 지나면 제출에 더 오래 걸려요. 제한 시간을 넘기면 근무 시간 10분이 더 들어요.";
-  const next = submissionNextAction(options(state));
+  const choices = options(state);
+  const closeOrders = missing > 0 && choices.find(({ id }) => id === "close-orders");
+  const next = submissionNextAction(choices);
   const followup = next?.id === "finish-morning" ? "오전을 마무리하면 점심 뒤에 작성한 코드로 이어갈 수 있어요."
     : next?.id === "next" && isTutorial(state) && state.phase === "afternoon" ? next.detail
     : next?.id === "work-log" ? next.detail
@@ -1104,6 +1106,7 @@ function renderCoding() {
   $("submit-help").classList.toggle("hidden", !busy && missing <= 0 && !firstTask);
   $("submit-status").textContent = busy
     ? `${LANGUAGES[state.language ?? "python"].name} 실행 중이에요. 결과가 나올 때까지 기다려 주세요.`
+    : closeOrders ? `제출 시간이 부족해요. ‘${closeOrders.label}’를 누르면 초안을 보관하고 정시 퇴근 또는 야근을 고를 수 있어요.`
     : missing > 0 ? `업무 시간이 부족해요. 남은 시간 ${formatMinutes(state.remaining)} · 제출에 ${formatMinutes(cost)} 필요 · ${formatMinutes(missing)} 부족. ${followup}`
     : firstTask ? "코드를 실행해 기대 결과와 맞으면 업무를 제출하세요." : "";
   const nextButton = $("submit-next");
