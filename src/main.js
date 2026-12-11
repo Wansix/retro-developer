@@ -1108,6 +1108,7 @@ function renderCoding() {
     : { morning: "점심을 넘기고 오후 업무 시간에 다시 제출할 수 있어요.", afternoon: "보고를 마친 뒤 야근을 선택하면 오늘 업무를 이어서 할 수 있어요.", overtime: "퇴근하면 풀이 시간을 정산하고 초안을 보관해요." }[state.phase];
   $("submit-time-guide").classList.toggle("hidden", !firstTask);
   $("submit-help").classList.toggle("hidden", !busy && !overtimeEnded && missing <= 0 && !firstTask);
+  $("submit-help").classList.toggle("overtime-exit", state.phase === "overtime" && next?.id === "next" && !busy);
   $("submit-status").textContent = busy
     ? `${LANGUAGES[state.language ?? "python"].name} 실행 중이에요. 결과가 나올 때까지 기다려 주세요.`
     : overtimeEnded ? "야근 업무 시간을 모두 썼어요. 퇴근하면 초안을 보관하고 다음 출근에 이어서 할 수 있어요."

@@ -1787,6 +1787,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 #submit-time-guide summary { cursor: pointer; padding-block: .45rem; }
 #submit-time-guide p { margin: .15rem 0 .5rem; }
 .coding-terminal #submit-status { max-height: none; font-size: .95rem; line-height: 1.5; }
+@media (max-width: 480px) {
+  .coding-terminal .submit-help.overtime-exit { flex-direction: column; align-items: stretch; }
+}
 
 #work-vitals { margin: auto; padding: 1rem; background: #e8e0c8; color: #272519; }
 #work-vitals p { margin: .5rem 0; }
