@@ -65,6 +65,7 @@ export const rushJob = s => hasFirstOrders(s) ? s.workOrder.find(({ day }) => da
 const reportStart = s => receiptWeek(s) && s.shift === 3 ? WORK_END : WORK_END - (isFriday(s.day) ? 95 : 45);
 export const remainingWorkMinutes = s => hasFirstOrders(s) && s.shift === 3 && s.phase === "afternoon" && s.task
   ? Math.max(0, s.remaining - pendingTaskMinutes(s)) : s.remaining;
+export const overtimeBudgetExhausted = s => hasSurvival(s) && s.phase === "overtime" && s.remaining === 0;
 
 function officeMinutes(s, phase = s.phase) {
   const times = {
@@ -1103,6 +1104,7 @@ function survivalWorkOptions(s) {
   const next = pickupDeadline ? closePickup : isTutorial(s) && s.phase === "afternoon" ? firstDayReportChoice(s) :
     choice("next", s.phase === "overtime" ? "추가 근무를 마치고 퇴근" :
       isHalfDay(s) ? "정오 퇴근 준비" : s.phase === "morning" ? "점심시간으로" : "진행 상황 보고",
+      overtimeBudgetExhausted(s) ? (mission ? "남은 야근 0분 · 초안을 보관하고 다음 출근으로" : "남은 야근 0분 · 다음 출근으로") :
       morningDone ? `${officeTime(s, "lunch")} 점심 시작${skipTime}` : "");
   if (mission && !s.solvedToday && !s.task && budget >= codingCost(s)) {
     if (hasFixedTime(s)) {

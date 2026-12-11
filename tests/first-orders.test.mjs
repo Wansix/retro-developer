@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { assemblyPlan } from "../src/code-assembly.js";
 import {
-  act, canSubmit, currentMission, deferWork, demoInterrupt, missionCount, newRun, nextAssignment, officeTime,
-  options, recordFor, recordTaskTime, replayProgress, replayRun, rushJob, submitSolution,
+  act, canSubmit, currentMission, deferWork, demoInterrupt, failPracticeRun, missionCount, newRun, nextAssignment, officeTime,
+  options, overtimeBudgetExhausted, recordFor, recordTaskTime, replayProgress, replayRun, rushJob, submitSolution,
 } from "../src/office.js";
 import { OPENING_WORK, projectReady } from "../src/project-work.js";
 import { DISTINCT_BANK_RULESET, RULESET } from "../src/records-schema.js";
@@ -39,6 +39,45 @@ function startDayThree(run) {
   choose(run, "read-orders", "rest");
   assert.equal(officeTime(run), "17:30");
 }
+
+test("spending all overtime leaves a single shift exit and reports the completed or carried order", () => {
+  const run = opening("assembly");
+  solve(run, 8);
+  choose(run, "accept-demo", "finish-morning", "rest", "nextWork");
+  solve(run, 8);
+  closeFirstDay(run);
+  choose(run, "promise-standard");
+  solve(run, 8);
+  startDayThree(run);
+  choose(run, "move-demo", "promise-standard");
+  assert.ok(recordTaskTime(run, 31));
+  choose(run, "close-orders", "stay", "promise-standard");
+  assert.ok(recordTaskTime(run, run.task.limit + 1));
+  assert.equal(overtimeBudgetExhausted(run), false);
+  assert.ok(canSubmit(run));
+  assert.ok(recordTaskTime(run, 359 - run.task.elapsed));
+  const pending = replayProgress(run);
+  const order = run.activeWork;
+  assert.ok(submitSolution(run));
+  assert.equal(failPracticeRun(pending), 180);
+
+  for (const [route, count] of [[run, 1], [pending, 0]]) {
+    assert.equal(overtimeBudgetExhausted(route), true);
+    assert.equal(officeTime(route), "21:00");
+    const exit = options(route).filter(({ disabled }) => !disabled);
+    assert.deepEqual(exit.map(({ id }) => id), ["next"]);
+    assert.equal(exit[0].detail.includes("초안을 보관"), count === 0);
+    const overnightHealth = route.hp;
+    choose(route, "next", "arrive", "scrumQuick");
+    assert.equal(route.stats.overtimeMinutes, 180);
+    assert.equal(route.hp, overnightHealth);
+    assert.equal(route.scrum.yesterday.workCount, count);
+    assert.equal(route.scrum.yesterday.workAttempts, 1);
+    assert.equal(route.scrum.yesterday.workMinutes, 180);
+    assert.equal(route.activeWork === order, count === 0);
+    assert.deepEqual(replayProgress(route), route);
+  }
+});
 
 test("the same opening save offers only a fast solver the harder route and preserves time and score on either answer", () => {
   for (const mode of ["assembly", "real_coding"]) {
